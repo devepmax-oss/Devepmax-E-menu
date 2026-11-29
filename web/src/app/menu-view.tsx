@@ -13,7 +13,8 @@ import { money, plural, toNumber } from '@/lib/format';
 import { hoursLabel } from '@/lib/hours';
 import { pick, type Lang } from '@/lib/i18n';
 import { promoBadge, promotionsByProduct } from '@/lib/promos';
-import type { FulfillmentType, MenuProduct, OnlineConfig, PublicMenu, PublicPromotion, Quote } from '@/lib/types';
+import { cartOffers, dismissSuggestions, reportSeen, useSuggestionsDismissed } from '@/lib/suggest';
+import type { FulfillmentType, MenuProduct, OnlineConfig, PublicMenu, PublicPromotion, Quote, SuggestionRef } from '@/lib/types';
 import { useQuote } from '@/lib/use-quote';
 import { CartLines } from './cart-panel';
 import { ProductSheet } from './product-sheet';
@@ -86,6 +87,8 @@ export function MenuView({ config, menu, promotions, popularIds = [] }: { config
   const mode: FulfillmentType = modes.includes(state.mode) ? state.mode : (modes[0] ?? 'PICKUP');
   const currency = config.currency;
   const [open, setOpen] = useState<MenuProduct | null>(null);
+  /** Si la ficha se abrió desde una sugerencia. */
+  const [openRef, setOpenRef] = useState<SuggestionRef | undefined>(undefined);
   const [cartOpen, setCartOpen] = useState(false);
   const [bump, setBump] = useState(0);
   const [query, setQuery] = useState('');
@@ -106,7 +109,10 @@ export function MenuView({ config, menu, promotions, popularIds = [] }: { config
   const items = toOrderLines(state);
   const { quote } = useQuote(mode, items, canOrder);
   const count = cartCount(state);
-  const close = useCallback(() => setOpen(null), []);
+  const close = useCallback(() => {
+    setOpen(null);
+    setOpenRef(undefined);
+  }, []);
   const added = useCallback(() => setBump((b) => b + 1), []);
 
   // "Pide otra vez" solo con la sesión iniciada: el último pedido de su cuenta.
@@ -159,9 +165,12 @@ export function MenuView({ config, menu, promotions, popularIds = [] }: { config
     document.getElementById(`chip-${activeCat}`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [activeCat]);
 
-  const quickAdd = (p: MenuProduct) => {
-    if (p.modifierGroups.length > 0) return setOpen(p);
-    cart.add({ productId: p.id, name: p.name, imageUrl: p.imageUrl, unitPrice: toNumber(p.price), quantity: 1, optionIds: [], optionLabels: [], notes: '' });
+  const quickAdd = (p: MenuProduct, ref?: SuggestionRef) => {
+    if (p.modifierGroups.length > 0) {
+      setOpenRef(ref);
+      return setOpen(p);
+    }
+    cart.add({ productId: p.id, name: p.name, imageUrl: p.imageUrl, unitPrice: toNumber(p.price), quantity: 1, optionIds: [], optionLabels: [], notes: '', ...(ref ? { suggestion: ref } : {}) });
     added();
   };
 
@@ -389,29 +398,27 @@ export function MenuView({ config, menu, promotions, popularIds = [] }: { config
           mode={mode}
           quote={quote}
           canOrder={canOrder}
-          suggestions={suggestionsFor(state.lines, products, popularIds)}
+          byId={byId}
           onAdd={quickAdd}
           onClose={() => setCartOpen(false)}
         />
       ) : null}
 
-      {open ? <ProductSheet product={open} badges={badgeFor(open.id) ? [badgeFor(open.id)!] : []} currency={currency} canOrder={canOrder} onClose={close} onAdded={added} /> : null}
+      {open ? (
+        <ProductSheet
+          product={open}
+          badges={badgeFor(open.id) ? [badgeFor(open.id)!] : []}
+          currency={currency}
+          canOrder={canOrder}
+          onClose={close}
+          onAdded={added}
+          byId={byId}
+          mode={mode}
+          suggestion={openRef}
+        />
+      ) : null}
     </div>
   );
-}
-
-/** "¿Algo más?": platos que no están en el carrito, sin opciones obligatorias, de otras categorías. */
-function suggestionsFor(lines: CartLine[], products: Product[], popularIds: string[]) {
-  const inCart = new Set(lines.map((l) => l.productId));
-  const cartCategories = new Set(products.filter((p) => inCart.has(p.id)).map((p) => p.categoryId));
-  const rank = (p: Product) => {
-    const i = popularIds.indexOf(p.id);
-    return (cartCategories.has(p.categoryId) ? 100 : 0) + (i < 0 ? 50 : i) + (p.imageUrl ? 0 : 20);
-  };
-  return products
-    .filter((p) => !inCart.has(p.id) && p.isAvailable && !p.modifierGroups.some((g) => g.minSelect > 0))
-    .sort((a, b) => rank(a) - rank(b))
-    .slice(0, 3);
 }
 
 function CartDrawer({
@@ -419,7 +426,7 @@ function CartDrawer({
   mode,
   quote,
   canOrder,
-  suggestions,
+  byId,
   onAdd,
   onClose,
 }: {
@@ -427,8 +434,8 @@ function CartDrawer({
   mode: FulfillmentType;
   quote: Quote | null;
   canOrder: boolean;
-  suggestions: Product[];
-  onAdd: (p: MenuProduct) => void;
+  byId: Map<string, MenuProduct>;
+  onAdd: (p: MenuProduct, ref?: SuggestionRef) => void;
   onClose: () => void;
 }) {
   const t = useT();
@@ -436,6 +443,19 @@ function CartDrawer({
   const currency = config.currency;
   const panel = useRef<HTMLDivElement>(null);
   const count = cartCount(state);
+  const dismissed = useSuggestionsDismissed();
+  const offers = useMemo(() => cartOffers(state.lines, byId, quote), [state.lines, byId, quote]);
+  const pairs = dismissed ? [] : offers.pairs;
+  const combo = offers.combo;
+  // Todas las sugerencias del carrito salen de un mismo plato: se dice cuál.
+  const pairBase = pairs.length && pairs.every((p) => p.ref.from === pairs[0].ref.from) ? byId.get(pairs[0].ref.from) : undefined;
+  const shownKey = [...(combo?.options ?? []), ...pairs].map((o) => `${o.ref.kind}:${o.product.id}`).join(',');
+  useEffect(() => {
+    const shown = [...(combo?.options ?? []), ...pairs];
+    if (shown.length) reportSeen(shown.map((o) => ({ ref: o.ref, productId: o.product.id })));
+    // Se avisa cuando cambia lo que se muestra.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownKey]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -484,11 +504,48 @@ function CartDrawer({
             <CartLines lines={state.lines} currency={currency} />
           )}
 
-          {suggestions.length && count > 0 ? (
+          {combo && count > 0 ? (
+            <div role="status" className="mt-5 flex flex-col gap-2.5 rounded-2xl border border-dashed border-accent/70 bg-surface-2 p-3.5">
+              <div className="flex items-center gap-3">
+                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent font-extrabold text-on-accent">%</span>
+                <p className="m-0 text-sm leading-snug">
+                  <strong className="block">
+                    {t(
+                      `Te falta ${combo.hint.slotName ? combo.hint.slotName.toLowerCase() : 'poco'} para el ${combo.hint.name}`,
+                      `Add ${combo.hint.slotName ? combo.hint.slotName.toLowerCase() : 'one more item'} for the ${combo.hint.name}`,
+                    )}
+                  </strong>
+                  <span className="text-soft">{t(`Agrega uno y ahorras hasta ${money(combo.hint.saving, currency)}`, `Add one and save up to ${money(combo.hint.saving, currency)}`)}</span>
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {combo.options.map((o) => (
+                  <button
+                    key={o.product.id}
+                    type="button"
+                    disabled={!canOrder}
+                    onClick={() => onAdd(o.product, o.ref)}
+                    className="press h-10 cursor-pointer rounded-full border border-line-strong bg-surface px-3.5 text-[13.5px] font-bold text-ink"
+                  >
+                    + {o.product.name} {money(o.product.price, currency)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {pairs.length && count > 0 ? (
             <div className="flex flex-col gap-3 pt-6 pb-2">
-              <h3 className="m-0 text-[19px] font-extrabold">{t('¿Algo más?', 'Anything else?')}</h3>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="m-0 text-[19px] font-extrabold">
+                  {pairBase ? t(`Va bien con tu ${pairBase.name.toLowerCase()}`, `Goes well with your ${pairBase.name}`) : t('¿Algo más?', 'Anything else?')}
+                </h3>
+                <button type="button" onClick={dismissSuggestions} className="min-h-10 cursor-pointer border-0 bg-transparent px-1 text-sm font-semibold text-muted">
+                  {t('No, gracias', 'No, thanks')}
+                </button>
+              </div>
               <div className="grid grid-cols-3 gap-2.5">
-                {suggestions.map((p) => (
+                {pairs.map(({ product: p, ref }) => (
                   <div key={p.id} className="flex flex-col gap-1.5 rounded-2xl bg-surface-2 p-2">
                     <div className="relative h-[72px] overflow-hidden rounded-xl bg-surface-3">
                       {p.imageUrl ? (
@@ -500,7 +557,7 @@ function CartDrawer({
                     <button
                       type="button"
                       disabled={!canOrder}
-                      onClick={() => onAdd(p)}
+                      onClick={() => onAdd(p, ref)}
                       aria-label={t(`Agregar ${p.name}`, `Add ${p.name}`)}
                       className="press h-9 cursor-pointer rounded-full border-0 bg-surface-3 text-[13px] font-extrabold text-ink"
                     >

@@ -94,6 +94,24 @@ export interface MenuProduct {
   tags?: string[];
   prepTimeMinutes: number | null;
   modifierGroups: MenuModifierGroup[];
+  /** "Va bien con": hasta 3 platos que el restaurante (o el historial) sugiere con este. */
+  pairs?: { productId: string; kind: 'chosen' | 'together' | 'popular' }[];
+}
+
+/** De dónde salió una línea agregada desde una sugerencia (solo para medirlas). */
+export interface SuggestionRef {
+  kind: 'chosen' | 'together' | 'popular' | 'combo';
+  /** Plato al que se sugirió, o la promoción del combo. */
+  from: string;
+}
+
+/** "Hazlo combo": qué falta para completar un combo y cuánto ahorra cada opción. */
+export interface ComboHint {
+  promotionId: string;
+  name: string;
+  slotName: string;
+  saving: Money;
+  candidates: { productId: string; saving: Money; needsOptions: boolean }[];
 }
 
 export interface MenuCategory {
@@ -129,6 +147,7 @@ export interface OrderLineInput {
   quantity: number;
   optionIds: string[];
   notes?: string;
+  suggestion?: SuggestionRef;
 }
 
 export interface Totals {
@@ -152,6 +171,8 @@ export interface Quote {
     modifiers: { group: string; option: string }[];
   }[];
   promotions: { promotionId: string; name: string; amount: Money }[];
+  combosApplied?: { promotionId: string; name: string; amount: Money }[];
+  comboHints?: ComboHint[];
   /** Cupón aplicado (o null) y, si no aplica, por qué. */
   coupon?: { code: string; name: string; amount: Money; freeDelivery: boolean; saved: Money } | null;
   couponError?: string | null;

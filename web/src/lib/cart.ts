@@ -1,6 +1,6 @@
 'use client';
 
-import type { FulfillmentType, OrderLineInput } from './types';
+import type { FulfillmentType, OrderLineInput, SuggestionRef } from './types';
 import { createStore } from './store';
 
 export interface CartLine {
@@ -14,6 +14,8 @@ export interface CartLine {
   optionIds: string[];
   optionLabels: string[];
   notes: string;
+  /** Si se agregó desde una sugerencia. */
+  suggestion?: SuggestionRef;
 }
 
 export interface CartState {
@@ -60,7 +62,13 @@ export const cartCount = (s: CartState) => s.lines.reduce((n, l) => n + l.quanti
 export const cartSubtotal = (s: CartState) => s.lines.reduce((n, l) => n + l.unitPrice * l.quantity, 0);
 
 export const toOrderLines = (s: CartState): OrderLineInput[] =>
-  s.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, optionIds: l.optionIds, ...(l.notes ? { notes: l.notes } : {}) }));
+  s.lines.map((l) => ({
+    productId: l.productId,
+    quantity: l.quantity,
+    optionIds: l.optionIds,
+    ...(l.notes ? { notes: l.notes } : {}),
+    ...(l.suggestion ? { suggestion: l.suggestion } : {}),
+  }));
 
 // Antes se guardaban en el navegador para siempre; ahora solo mientras la pestaña está abierta.
 if (typeof window !== 'undefined') {

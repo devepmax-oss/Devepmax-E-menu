@@ -1,14 +1,16 @@
 'use client';
 
-import { Check, X } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLang, useT } from '@/components/i18n';
 import { Button, Pill, Stepper } from '@/components/ui';
 import { allergenLabel, tagLabel } from '@/lib/diet';
 import { pick, type Lang } from '@/lib/i18n';
-import { cart } from '@/lib/cart';
+import { cart, toOrderLines, useCart } from '@/lib/cart';
 import { money, toNumber } from '@/lib/format';
-import type { MenuModifierGroup, MenuProduct } from '@/lib/types';
+import { pairsOf, quickAddable, reportSeen } from '@/lib/suggest';
+import type { FulfillmentType, MenuModifierGroup, MenuProduct, OrderLineInput, SuggestionRef } from '@/lib/types';
+import { useQuote } from '@/lib/use-quote';
 
 function groupRule(g: MenuModifierGroup, lang: Lang) {
   const max = g.selectionType === 'SINGLE' ? 1 : g.maxSelect;
@@ -39,6 +41,9 @@ export function ProductSheet({
   canOrder,
   onClose,
   onAdded,
+  byId,
+  mode,
+  suggestion,
 }: {
   product: MenuProduct;
   badges: string[];
@@ -46,6 +51,11 @@ export function ProductSheet({
   canOrder: boolean;
   onClose: () => void;
   onAdded: () => void;
+  /** Todo el menú, para "Complétalo con" y "Hazlo combo" (sin él no se muestran). */
+  byId?: Map<string, MenuProduct>;
+  mode?: FulfillmentType;
+  /** Si se abrió desde una sugerencia. */
+  suggestion?: SuggestionRef;
 }) {
   const lang = useLang();
   const t = useT();
@@ -55,6 +65,9 @@ export function ProductSheet({
   const [showErrors, setShowErrors] = useState(false);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const cartState = useCart();
+  /** Platos de "Complétalo con" elegidos, con de dónde salieron. */
+  const [picked, setPicked] = useState<{ id: string; ref: SuggestionRef }[]>([]);
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -78,6 +91,49 @@ export function ProductSheet({
     .map((g) => ({ g, count: selected[g.id]?.length ?? 0 }))
     .filter(({ g, count }) => count < g.minSelect)
     .map(({ g }) => g.id);
+
+  // "Complétalo con": solo lo que se agrega sin elegir opciones (lo demás se ofrece en el carrito).
+  const inCart = useMemo(() => new Set(cartState.lines.map((l) => l.productId)), [cartState.lines]);
+  const pairs = useMemo(
+    () => (byId ? pairsOf(product, byId, inCart).filter((p) => quickAddable(p.product)) : []),
+    [byId, product, inCart],
+  );
+  const pairKey = pairs.map((p) => p.product.id).join(',');
+  useEffect(() => {
+    if (pairs.length) reportSeen(pairs.map((p) => ({ ref: p.ref, productId: p.product.id })));
+    // Se avisa una vez por plato y por lo que se mostró.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product.id, pairKey]);
+
+  // "Hazlo combo": cotiza el carrito con este plato y lo elegido para ver si completa (o casi) un combo.
+  const items = useMemo<OrderLineInput[]>(
+    () => [
+      ...toOrderLines(cartState),
+      { productId: product.id, quantity, optionIds },
+      ...picked.map((p) => ({ productId: p.id, quantity: 1, optionIds: [] })),
+    ],
+    // optionIds cambia de identidad en cada render: se compara por su contenido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cartState, product.id, quantity, optionIds.join(','), picked],
+  );
+  const { quote } = useQuote(mode ?? 'PICKUP', items, !!byId && !!mode && canOrder && product.isAvailable && problems.length === 0);
+  const hint = quote?.comboHints?.[0];
+  const hintOptions = hint && byId
+    ? hint.candidates
+        .map((c) => byId.get(c.productId))
+        .filter((p): p is MenuProduct => !!p && quickAddable(p) && !picked.some((x) => x.id === p.id))
+        .slice(0, 3)
+    : [];
+  const applied = picked.length ? quote?.combosApplied?.[0] : undefined;
+  useEffect(() => {
+    if (hint && hintOptions.length) reportSeen(hintOptions.map((p) => ({ ref: { kind: 'combo', from: hint.promotionId }, productId: p.id })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hint?.promotionId, hintOptions.map((p) => p.id).join(',')]);
+
+  const isPicked = (id: string) => picked.some((p) => p.id === id);
+  const togglePick = (p: MenuProduct, ref: SuggestionRef) =>
+    setPicked((prev) => (prev.some((x) => x.id === p.id) ? prev.filter((x) => x.id !== p.id) : [...prev, { id: p.id, ref }]));
+  const pickedTotal = picked.reduce((s, x) => s + toNumber(byId?.get(x.id)?.price), 0);
 
   const toggle = (g: MenuModifierGroup, optionId: string) => {
     setSelected((prev) => {
@@ -104,7 +160,13 @@ export function ProductSheet({
       optionIds,
       optionLabels: optionIds.map((id) => optionsById.get(id)?.option.name ?? '').filter(Boolean),
       notes: notes.trim(),
+      ...(suggestion ? { suggestion } : {}),
     });
+    for (const x of picked) {
+      const p = byId?.get(x.id);
+      if (!p) continue;
+      cart.add({ productId: p.id, name: p.name, imageUrl: p.imageUrl, unitPrice: toNumber(p.price), quantity: 1, optionIds: [], optionLabels: [], notes: '', suggestion: x.ref });
+    }
     onAdded();
     onClose();
   };
@@ -201,6 +263,72 @@ export function ProductSheet({
               );
             })}
 
+            {pairs.length ? (
+              <section aria-labelledby={`${titleId}-pairs`} className="flex flex-col gap-2.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 id={`${titleId}-pairs`} className="m-0 text-lg font-bold">{t('Complétalo con', 'Make it a meal')}</h3>
+                  <span className="text-xs text-muted">{t('Opcional', 'Optional')}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {pairs.map(({ product: p, ref }) => {
+                    const on = isPicked(p.id);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => togglePick(p, ref)}
+                        className={`press relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border p-0 pb-2.5 text-left ${on ? 'border-2 border-brand bg-brand-soft' : 'border-line bg-surface-2'}`}
+                      >
+                        <span className="block h-[74px] w-full bg-surface-3">
+                          {p.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.imageUrl} alt="" loading="lazy" className="size-full object-cover" />
+                          ) : null}
+                        </span>
+                        <span aria-hidden className={`absolute top-2 right-2 flex size-[30px] items-center justify-center rounded-full ${on ? 'bg-brand text-on-brand' : 'bg-bg/80 text-ink'}`}>
+                          {on ? <Check className="size-4" strokeWidth={3} /> : <Plus className="size-4" strokeWidth={3} />}
+                        </span>
+                        <span className="line-clamp-2 px-2.5 pt-2 text-[13.5px] leading-tight font-bold text-ink">{p.name}</span>
+                        <span className="px-2.5 pt-0.5 text-[13px] text-soft">+{money(p.price, currency)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
+            {applied ? (
+              <div role="status" className="rounded-2xl border border-dashed border-accent bg-accent/10 px-4 py-3 text-sm">
+                <strong className="block">{t(`${applied.name} aplicado`, `${applied.name} applied`)}</strong>
+                <span className="text-soft">{t(`Ahorras ${money(applied.amount, currency)}.`, `You save ${money(applied.amount, currency)}.`)}</span>
+              </div>
+            ) : hint && hintOptions.length ? (
+              <div role="status" className="flex flex-col gap-2.5 rounded-2xl border border-dashed border-line-strong bg-surface-2 px-4 py-3 text-sm">
+                <div>
+                  <strong className="block">{t(`Te falta poco para el ${hint.name}`, `You're close to the ${hint.name}`)}</strong>
+                  <span className="text-soft">
+                    {t(
+                      `Agrega ${hint.slotName ? hint.slotName.toLowerCase() : 'lo que falta'} y ahorras hasta ${money(hint.saving, currency)}.`,
+                      `Add ${hint.slotName ? hint.slotName.toLowerCase() : 'the missing item'} and save up to ${money(hint.saving, currency)}.`,
+                    )}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {hintOptions.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => togglePick(p, { kind: 'combo', from: hint.promotionId })}
+                      className="press h-10 cursor-pointer rounded-full border border-line-strong bg-surface px-3.5 text-[13.5px] font-bold text-ink"
+                    >
+                      + {p.name} {money(p.price, currency)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
             <label className="flex flex-col gap-2">
               <span className="text-lg font-bold">{t('Instrucciones especiales', 'Special instructions')}</span>
               <textarea
@@ -218,7 +346,11 @@ export function ProductSheet({
         <div className="flex items-center gap-3 border-t border-line bg-surface px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <Stepper value={quantity} onChange={setQuantity} min={1} label={product.name} />
           <Button className="h-14 flex-1 text-base" onClick={add} disabled={!canOrder || !product.isAvailable}>
-            {!product.isAvailable ? t('Agotado', 'Sold out') : !canOrder ? t('Pedidos cerrados', 'Ordering closed') : `${t('Agregar', 'Add')} · ${money(unitPrice * quantity, currency)}`}
+            {!product.isAvailable
+              ? t('Agotado', 'Sold out')
+              : !canOrder
+                ? t('Pedidos cerrados', 'Ordering closed')
+                : `${picked.length ? t(`Agregar ${picked.length + 1}`, `Add ${picked.length + 1}`) : t('Agregar', 'Add')} · ${money(unitPrice * quantity + pickedTotal, currency)}`}
           </Button>
         </div>
       </div>
