@@ -56,13 +56,6 @@ export class OnlineService {
       isOpenNow: isOpenAt(pub.openingHours, pub.timezone),
       scheduling: { enabled: settings.scheduledOrdersEnabled, maxDays: SCHEDULE_DAYS },
       website,
-      loyalty: {
-        enabled: settings.loyaltyEnabled,
-        pointsPerDollar: settings.loyaltyPointsPerDollar,
-        rewardPoints: settings.loyaltyRewardPoints,
-        rewardAmount: settings.loyaltyRewardAmount,
-        birthday: settings.loyaltyEnabled && settings.birthdayRewardEnabled,
-      },
       delivery: {
         fee: zone?.fee ?? new Prisma.Decimal(0),
         minOrder: zone?.minOrder ?? new Prisma.Decimal(0),

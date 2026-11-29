@@ -1,4 +1,4 @@
-import type { PublicMenu, PublicPromotion } from './types';
+import type { PublicMenu, PublicPromotion, WebsiteContent, WebsiteTexts } from './types';
 
 /** Idiomas de la web: español e inglés. */
 export type Lang = 'es' | 'en';
@@ -48,6 +48,20 @@ export function localizePromotions(promotions: PublicPromotion[], lang: Lang): P
     name: translated((p as WithTranslations).translations, lang, 'name', p.name),
     description: translated((p as WithTranslations).translations, lang, 'description', p.description),
   }));
+}
+
+/** Textos de la página de inicio en el idioma del cliente (si falta el inglés, el español). */
+export function localizeWebsite(website: WebsiteContent | undefined, lang: Lang): WebsiteContent | null {
+  if (!website) return null;
+  if (lang === 'es') return website;
+  const en = website.translations?.en ?? {};
+  const fields: (keyof WebsiteTexts)[] = ['heroTitle', 'heroSubtitle', 'aboutTitle', 'aboutText', 'aboutQuote', 'aboutQuoteAuthor'];
+  const out = { ...website };
+  for (const f of fields) {
+    const v = en[f];
+    if (typeof v === 'string' && v.trim()) out[f] = v.trim();
+  }
+  return out;
 }
 
 /** Formato de fecha y hora del idioma. */

@@ -96,7 +96,7 @@ function OrderPlaced({ number, scheduled, onTrack }: { number: number; scheduled
           <button type="button" autoFocus onClick={onTrack} className="press h-14 cursor-pointer rounded-full border-0 bg-brand text-base font-bold text-on-brand">
             {t('Seguir mi pedido', 'Track my order')}
           </button>
-          <Link href="/" className="press flex h-14 items-center justify-center rounded-full bg-surface-2 text-base font-bold text-ink no-underline">
+          <Link href="/menu" className="press flex h-14 items-center justify-center rounded-full bg-surface-2 text-base font-bold text-ink no-underline">
             {t('Volver al menú', 'Back to the menu')}
           </Link>
         </div>
@@ -231,7 +231,7 @@ export function CheckoutView({ config }: { config: OnlineConfig }) {
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-5 px-6 text-center">
         <h1 className="m-0 text-3xl font-extrabold">{t('Tu pedido está vacío', 'Your order is empty')}</h1>
         <p className="m-0 text-soft">{t('Elige algo rico del menú y vuelve aquí para pagar.', 'Pick something tasty from the menu and come back here to pay.')}</p>
-        <Link href="/" className="press rounded-full bg-brand px-6 py-3 font-bold text-on-brand no-underline">
+        <Link href="/menu" className="press rounded-full bg-brand px-6 py-3 font-bold text-on-brand no-underline">
           {t('Ver el menú', 'See the menu')}
         </Link>
       </main>
@@ -321,7 +321,7 @@ export function CheckoutView({ config }: { config: OnlineConfig }) {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6">
       <header className="flex items-center gap-3 py-4">
-        <Link href="/" aria-label={t('Volver al menú', 'Back to the menu')} className="press flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-ink">
+        <Link href="/menu" aria-label={t('Volver al menú', 'Back to the menu')} className="press flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-ink">
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
         <h1 className="m-0 text-3xl font-extrabold">{t('Tu pedido', 'Your order')}</h1>
@@ -448,7 +448,7 @@ export function CheckoutView({ config }: { config: OnlineConfig }) {
           <Section title={t('Productos', 'Items')}>
             <CartLines lines={state.lines} currency={currency} editable={!locked} />
             {!locked ? (
-              <Link href="/" className="self-start text-sm font-bold">
+              <Link href="/menu" className="self-start text-sm font-bold">
                 {t('+ Agregar algo más', '+ Add something else')}
               </Link>
             ) : null}

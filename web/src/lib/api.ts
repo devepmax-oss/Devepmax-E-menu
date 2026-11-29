@@ -41,6 +41,8 @@ export const api = {
   config: () => request<OnlineConfig>('/online/config'),
   menu: () => request<PublicMenu>('/menu?channel=online'),
   promotions: () => request<PublicPromotion[]>('/promotions/public?channel=online'),
+  /** Los platos más pedidos (solo el orden). */
+  popular: () => request<{ productIds: string[] }>('/website/popular?limit=8'),
   slots: (fulfillmentType: 'PICKUP' | 'DELIVERY') => request<ScheduleSlots>(`/online/slots?fulfillmentType=${fulfillmentType}`),
   quote: (
     body: { fulfillmentType: 'PICKUP' | 'DELIVERY'; items: OrderLineInput[]; tipAmount?: number; couponCode?: string; phone?: string },

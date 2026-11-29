@@ -211,7 +211,7 @@ export function TrackingView({ config, initial, fromPayment }: { config: OnlineC
         </div>
           </>
         )}
-        <Link href="/" aria-label={t('Volver al menú', 'Back to the menu')} className="press absolute top-4 left-4 z-[500] flex size-11 items-center justify-center rounded-full border border-line-strong bg-bg/80 text-ink backdrop-blur">
+        <Link href="/menu" aria-label={t('Volver al menú', 'Back to the menu')} className="press absolute top-4 left-4 z-[500] flex size-11 items-center justify-center rounded-full border border-line-strong bg-bg/80 text-ink backdrop-blur">
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
         {active ? (
@@ -385,7 +385,7 @@ export function TrackingView({ config, initial, fromPayment }: { config: OnlineC
               <Share2 aria-hidden className="size-[18px]" /> {shared ?? t('Compartir seguimiento', 'Share tracking')}
             </Button>
           ) : (
-            <Link href="/" className="press flex h-[52px] items-center justify-center rounded-full bg-brand font-bold text-on-brand no-underline">
+            <Link href="/menu" className="press flex h-[52px] items-center justify-center rounded-full bg-brand font-bold text-on-brand no-underline">
               {t('Pedir otra vez', 'Order again')}
             </Link>
           )}

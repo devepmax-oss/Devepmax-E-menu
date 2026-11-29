@@ -44,6 +44,25 @@ export interface OnlineConfig {
   scheduling?: { enabled: boolean; maxDays: number };
   delivery: { fee: Money; minOrder: Money; etaMinutes: number };
   payments: { card: boolean; payAtPickup: boolean; publishableKey: string | null };
+  /** Contenido de la página de inicio (Staff → Página web). */
+  website?: WebsiteContent;
+}
+
+export interface WebsiteTexts {
+  heroTitle: string | null;
+  heroSubtitle: string | null;
+  aboutTitle: string | null;
+  aboutText: string | null;
+  aboutQuote: string | null;
+  aboutQuoteAuthor: string | null;
+}
+
+export interface WebsiteContent extends WebsiteTexts {
+  heroImageUrl: string | null;
+  /** { en: { heroTitle, ... } } */
+  translations: { en?: Partial<WebsiteTexts> } | null;
+  gallery: string[];
+  socialLinks: Record<string, string> | null;
 }
 
 export interface MenuOption {

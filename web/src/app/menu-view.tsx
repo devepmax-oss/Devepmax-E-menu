@@ -136,7 +136,9 @@ export function MenuView({ config, menu, promotions }: { config: OnlineConfig; m
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-10">
         <main className="flex min-w-0 flex-col gap-5 pt-4">
           <header className="flex items-center justify-between gap-3">
-            <BrandMark name={config.name} logoUrl={config.logoUrl} />
+            <Link href="/" aria-label={config.name} className="no-underline">
+              <BrandMark name={config.name} logoUrl={config.logoUrl} />
+            </Link>
             <div className="flex items-center gap-2">
               {recentOrder ? (
                 <Link href={`/pedido/${recentOrder.code}`} className="press flex h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-bold text-ink no-underline">
