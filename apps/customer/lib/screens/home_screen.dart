@@ -12,6 +12,7 @@ import '../ui/widgets.dart';
 import 'cart_sheet.dart';
 import 'menu_screen.dart';
 import 'shell.dart';
+import 'table_pay_screen.dart';
 
 /// Pestaña Inicio: el restaurante, cómo quieres tu pedido, promociones, categorías y lo más pedido.
 class HomeScreen extends ConsumerWidget {
@@ -77,6 +78,32 @@ class HomeScreen extends ConsumerWidget {
               ),
               if (reason != null)
                 Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: NoticeBar(reason, icon: Icons.schedule_rounded, tone: DmTone.warning)),
+              // ¿Estás comiendo aquí? Pagar la cuenta de la mesa con el QR de la tablet o del mesero.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                child: Material(
+                  color: t.surface2,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => openTableScanner(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(children: [
+                        Icon(Icons.qr_code_scanner_rounded, color: t.primary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(context.tr('¿Estás en el restaurante?', 'Dining in?'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text(context.tr('Paga tu mesa escaneando el código QR', 'Pay your table by scanning the QR code'), style: TextStyle(color: t.muted, fontSize: 13)),
+                          ]),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: t.faint),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
               if (menu != null && menu.promotions.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 PromoCarousel(promotions: menu.promotions),
