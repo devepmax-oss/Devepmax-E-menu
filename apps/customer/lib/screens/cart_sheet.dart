@@ -151,8 +151,8 @@ class _CartSheet extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    context.tr('Te faltan ${formatMoney(quote!.minOrder - (subtotal - discounts))} para el mínimo de delivery.',
-                        'Add ${formatMoney(quote!.minOrder - (subtotal - discounts))} more to reach the delivery minimum.'),
+                    context.tr('Te faltan ${formatMoney(quote.minOrder - (subtotal - discounts))} para el mínimo de delivery.',
+                        'Add ${formatMoney(quote.minOrder - (subtotal - discounts))} more to reach the delivery minimum.'),
                     style: TextStyle(color: t.danger, fontWeight: FontWeight.w700),
                   ),
                 ),
