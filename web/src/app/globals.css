@@ -25,27 +25,34 @@
   --shadow-float: var(--shadow);
 }
 
-html {
-  background: var(--bg);
-  color: var(--ink);
-  -webkit-tap-highlight-color: transparent;
-}
+/*
+ * Estilos base dentro de @layer base: así las clases de Tailwind (text-on-brand, text-ink,
+ * font-body…) les ganan. Fuera de una capa, "a { color }" pintaba el texto de los botones
+ * que son enlaces con el color de acento.
+ */
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-tap-highlight-color: transparent;
+  }
 
-body {
-  margin: 0;
-  min-height: 100dvh;
-  font-family: var(--font-body), system-ui, sans-serif;
-  background: var(--bg);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
-}
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    font-family: var(--font-body), system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
 
-h1, h2, h3, .font-heading {
-  font-family: var(--font-heading), var(--font-body), system-ui, sans-serif;
-  letter-spacing: -0.02em;
-}
+  h1, h2, h3, .font-heading {
+    font-family: var(--font-heading), var(--font-body), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
 
-a { color: var(--accent-text); }
+  a { color: var(--accent-text); }
+}
 
 :focus-visible {
   outline: 3px solid var(--accent);
