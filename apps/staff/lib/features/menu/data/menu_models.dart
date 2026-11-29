@@ -21,6 +21,14 @@ const allergenLabels = <String, String>{
   'sesame': 'Ajonjolí',
 };
 
+/// Etiquetas del plato para los filtros de la web.
+const dietTagLabels = <String, String>{
+  'vegetarian': 'Vegetariano',
+  'vegan': 'Vegano',
+  'spicy': 'Picante',
+  'gluten_free': 'Sin gluten',
+};
+
 class Station {
   const Station({required this.id, required this.name, this.color, required this.isActive});
   final String id;
@@ -146,6 +154,7 @@ class Product {
     required this.visibleDineIn,
     required this.visibleOnline,
     required this.allergens,
+    this.tags = const [],
     this.prepTimeMinutes,
     required this.modifierGroupIds,
   });
@@ -163,6 +172,7 @@ class Product {
   final bool visibleDineIn;
   final bool visibleOnline;
   final List<String> allergens;
+  final List<String> tags;
   final int? prepTimeMinutes;
   final List<String> modifierGroupIds;
 
@@ -184,6 +194,7 @@ class Product {
       visibleDineIn: j['visibleDineIn'] as bool? ?? true,
       visibleOnline: j['visibleOnline'] as bool? ?? true,
       allergens: ((j['allergens'] as List?) ?? const []).cast<String>(),
+      tags: ((j['tags'] as List?) ?? const []).cast<String>(),
       prepTimeMinutes: j['prepTimeMinutes'] as int?,
       modifierGroupIds: links.map((l) => l['modifierGroupId'] as String).toList(),
     );

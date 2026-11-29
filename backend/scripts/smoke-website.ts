@@ -65,6 +65,8 @@ async function main() {
   const addedPhotos: string[] = [];
   let heroAdded = false;
   let employeeId = '';
+  let productId = '';
+  let categoryId = '';
 
   try {
     console.log('Textos y redes');
@@ -109,6 +111,17 @@ async function main() {
     const popular = await api('GET', '/website/popular');
     check('"Lo más pedido" es público y trae solo el orden', popular.status === 200 && Array.isArray(popular.data?.productIds) && popular.data.productIds.length <= 12, popular.data);
 
+    console.log('\nEtiquetas de los platos (filtros de la web)');
+    const cat = await api('POST', '/menu/categories', { name: `Prueba web ${tag}`, visibleDineIn: false }, A);
+    categoryId = cat.data?.id;
+    const prod = await api('POST', '/menu/products', { categoryId, name: `Bowl prueba ${tag}`, price: 9.5, visibleDineIn: false, tags: ['vegan', 'spicy'] }, A);
+    productId = prod.data?.id;
+    check('un plato guarda sus etiquetas', prod.status === 201 && JSON.stringify(prod.data?.tags) === JSON.stringify(['vegan', 'spicy']), prod.data);
+    check('una etiqueta que no existe no se acepta', (await api('PATCH', `/menu/products/${productId}`, { tags: ['keto'] }, A)).status === 400);
+    const online = (await api('GET', '/menu?channel=online')).data;
+    const seen = (online?.categories ?? []).flatMap((c: Json) => c.products ?? []).find((p: Json) => p.id === productId);
+    check('la web recibe las etiquetas del plato', JSON.stringify(seen?.tags) === JSON.stringify(['vegan', 'spicy']), seen);
+
     console.log('\nPermisos');
     const mesero = ((await api('GET', '/roles', undefined, A)).data as Json[]).find((x) => x.name === 'Mesero');
     const emp = await api('POST', '/employees', { name: `Prueba web ${tag}`, roleId: mesero?.id }, A);
@@ -118,6 +131,8 @@ async function main() {
     check('un mesero no edita la página', (await api('PATCH', '/website', { heroTitle: 'Hola' }, E)).status === 403);
     check('sin sesión no se sube nada', (await fetch(`${BASE}/website/gallery`, { method: 'POST' })).status === 401);
   } finally {
+    if (productId) await api('PATCH', `/menu/products/${productId}`, { isActive: false }, A);
+    if (categoryId) await api('PATCH', `/menu/categories/${categoryId}`, { isActive: false }, A);
     for (const url of addedPhotos) await api('POST', '/website/gallery/remove', { url }, A);
     if (heroAdded) await api('DELETE', '/website/hero', undefined, A);
     await api('PATCH', '/website', {

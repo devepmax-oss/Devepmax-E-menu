@@ -4,6 +4,7 @@ import { Check, X } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLang, useT } from '@/components/i18n';
 import { Button, Pill, Stepper } from '@/components/ui';
+import { allergenLabel, tagLabel } from '@/lib/diet';
 import { pick, type Lang } from '@/lib/i18n';
 import { cart } from '@/lib/cart';
 import { money, toNumber } from '@/lib/format';
@@ -153,7 +154,8 @@ export function ProductSheet({
               </h2>
               {product.description ? <p className="m-0 leading-relaxed text-soft">{product.description}</p> : null}
               <span className="font-heading text-xl font-bold">{money(product.price, currency)}</span>
-              {product.allergens.length ? <span className="text-xs text-muted">{t('Contiene', 'Contains')}: {product.allergens.join(', ')}</span> : null}
+              {product.tags?.length ? <span className="flex flex-wrap gap-1.5">{product.tags.map((tag) => <span key={tag} className="rounded-full bg-surface-3 px-2 py-0.5 text-[11.5px] font-bold text-soft">{tagLabel(tag, lang)}</span>)}</span> : null}
+              {product.allergens.length ? <span className="text-xs text-muted">{t('Contiene', 'Contains')}: {product.allergens.map((a) => allergenLabel(a, lang)).join(', ')}</span> : null}
             </div>
 
             {product.modifierGroups.map((g) => {

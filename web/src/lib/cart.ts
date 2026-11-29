@@ -62,7 +62,21 @@ export const cartSubtotal = (s: CartState) => s.lines.reduce((n, l) => n + l.uni
 export const toOrderLines = (s: CartState): OrderLineInput[] =>
   s.lines.map((l) => ({ productId: l.productId, quantity: l.quantity, optionIds: l.optionIds, ...(l.notes ? { notes: l.notes } : {}) }));
 
-/** Datos del cliente para no escribirlos cada vez (solo en este navegador). */
+// Antes se guardaban en el navegador para siempre; ahora solo mientras la pestaña está abierta.
+if (typeof window !== 'undefined') {
+  try {
+    window.localStorage.removeItem('dm-customer-v1');
+    window.localStorage.removeItem('dm-last-order-v1');
+  } catch {
+    // sin acceso al almacenamiento
+  }
+}
+
+/**
+ * Datos del invitado para no escribirlos dos veces en la misma visita. Se guardan solo
+ * mientras la pestaña está abierta: en un aparato compartido nadie más los ve después.
+ * Con sesión iniciada, los datos y direcciones vienen de su cuenta.
+ */
 export interface CustomerInfo {
   name: string;
   phone: string;
@@ -74,26 +88,23 @@ export interface CustomerInfo {
   instructions: string;
 }
 
-const customerStore = createStore<CustomerInfo>('dm-customer-v1', {
-  name: '',
-  phone: '',
-  email: '',
-  street: '',
-  city: '',
-  state: '',
-  zipCode: '',
-  instructions: '',
-});
+const customerStore = createStore<CustomerInfo>(
+  'dm-customer-v2',
+  { name: '', phone: '', email: '', street: '', city: '', state: '', zipCode: '', instructions: '' },
+  { session: true },
+);
 export const useCustomer = customerStore.use;
 export const saveCustomer = (info: CustomerInfo) => customerStore.set(info);
 
-/** Último pedido, para "Pide otra vez" y para volver al seguimiento. */
+/**
+ * Último pedido de esta visita, solo para volver a su seguimiento (sin lo que se pidió).
+ * "Pide otra vez" usa los pedidos de la cuenta, con la sesión iniciada.
+ */
 export interface LastOrder {
   code: string;
   number: number;
-  lines: CartLine[];
   placedAt: string;
 }
-const lastOrderStore = createStore<{ order: LastOrder | null }>('dm-last-order-v1', { order: null });
+const lastOrderStore = createStore<{ order: LastOrder | null }>('dm-last-order-v2', { order: null }, { session: true });
 export const useLastOrder = () => lastOrderStore.use().order;
 export const saveLastOrder = (order: LastOrder) => lastOrderStore.set({ order });

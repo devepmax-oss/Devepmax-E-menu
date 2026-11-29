@@ -84,8 +84,14 @@ a { color: var(--accent-text); }
 @keyframes success-check { 0%, 35% { transform: scale(0); } 75% { transform: scale(1.15); } 100% { transform: scale(1); } }
 .success-check { animation: success-check 0.7s ease both; }
 
+/* Carrito: sube desde abajo en el celular y entra por la derecha en la computadora */
+@keyframes drawer-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes drawer-left { from { transform: translateX(100%); } to { transform: none; } }
+.drawer-in { animation: drawer-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (min-width: 640px) { .drawer-in { animation-name: drawer-left; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .bump, .live, .sheet-in, .fade-in, .swipe-hint, .success-pop, .success-check { animation: none; }
+  .bump, .live, .sheet-in, .fade-in, .swipe-hint, .success-pop, .success-check, .drawer-in { animation: none; }
   .swipe-ease { transition: none; }
   .press:active { transform: none; }
 }

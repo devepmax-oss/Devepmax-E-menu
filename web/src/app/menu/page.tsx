@@ -13,8 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** El menú para pedir. */
 export default async function MenuPage() {
-  const [config, menu, promotions, lang] = await Promise.all([getConfig(), safe(api.menu()), safe(api.promotions()), getLang()]);
+  const [config, menu, promotions, popular, lang] = await Promise.all([getConfig(), safe(api.menu()), safe(api.promotions()), safe(api.popular()), getLang()]);
   if (!config || !menu) return <Unavailable />;
   if (config.maintenanceMode) return <Unavailable name={config.name} logoUrl={config.logoUrl} maintenance />;
-  return <MenuView config={config} menu={localizeMenu(menu, lang)} promotions={localizePromotions(promotions ?? [], lang)} />;
+  return <MenuView config={config} menu={localizeMenu(menu, lang)} promotions={localizePromotions(promotions ?? [], lang)} popularIds={popular?.productIds ?? []} />;
 }

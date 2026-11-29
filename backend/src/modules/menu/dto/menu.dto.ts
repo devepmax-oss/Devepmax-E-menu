@@ -20,7 +20,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { ALLERGENS } from '../menu.rules';
+import { ALLERGENS, DIET_TAGS } from '../menu.rules';
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const MONEY = { maxDecimalPlaces: 2 } as const;
@@ -97,6 +97,7 @@ export class CreateProductDto {
   @IsOptional() @IsBoolean() visibleDineIn?: boolean;
   @IsOptional() @IsBoolean() visibleOnline?: boolean;
   @IsOptional() @IsArray() @ArrayUnique() @IsIn(ALLERGENS, { each: true }) allergens?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @IsIn(DIET_TAGS, { each: true }) tags?: string[];
   @IsOptional() @IsInt() @Min(0) @Max(240) prepTimeMinutes?: number;
   /** Grupos de modificadores en el orden en que se muestran. */
   @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(30) @IsString({ each: true }) modifierGroupIds?: string[];
@@ -115,6 +116,7 @@ export class UpdateProductDto {
   @IsOptional() @IsBoolean() visibleDineIn?: boolean;
   @IsOptional() @IsBoolean() visibleOnline?: boolean;
   @IsOptional() @IsArray() @ArrayUnique() @IsIn(ALLERGENS, { each: true }) allergens?: string[];
+  @IsOptional() @IsArray() @ArrayUnique() @IsIn(DIET_TAGS, { each: true }) tags?: string[];
   @IsOptional() @ValidateIf((_, v) => v !== null) @IsInt() @Min(0) @Max(240) prepTimeMinutes?: number | null;
   @IsOptional() @IsArray() @ArrayUnique() @ArrayMaxSize(30) @IsString({ each: true }) modifierGroupIds?: string[];
 }

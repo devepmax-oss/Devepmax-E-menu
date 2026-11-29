@@ -4,16 +4,18 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Estado pequeño guardado en el navegador (carrito, datos del cliente).
- * En el servidor siempre es el valor vacío; en el navegador se lee de localStorage.
+ * En el servidor siempre es el valor vacío; en el navegador se lee de localStorage, o de
+ * sessionStorage (`session`) para lo que no debe quedar en un aparato compartido.
  */
-export function createStore<T>(key: string, empty: T) {
+export function createStore<T>(key: string, empty: T, { session = false }: { session?: boolean } = {}) {
+  const storage = () => (session ? window.sessionStorage : window.localStorage);
   let state: T | undefined;
   const listeners = new Set<() => void>();
 
   const read = (): T => {
     if (state !== undefined) return state;
     try {
-      const raw = window.localStorage.getItem(key);
+      const raw = storage().getItem(key);
       state = raw ? ({ ...empty, ...JSON.parse(raw) } as T) : empty;
     } catch {
       state = empty;
@@ -24,7 +26,7 @@ export function createStore<T>(key: string, empty: T) {
   const set = (next: T | ((prev: T) => T)) => {
     state = typeof next === 'function' ? (next as (prev: T) => T)(read()) : next;
     try {
-      window.localStorage.setItem(key, JSON.stringify(state));
+      storage().setItem(key, JSON.stringify(state));
     } catch {
       // modo privado o sin espacio: queda solo en memoria
     }

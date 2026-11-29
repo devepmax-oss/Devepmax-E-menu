@@ -4,6 +4,9 @@ import { SelectionType } from '@prisma/client';
 export const SUPPORTED_LOCALES = ['es', 'en'] as const;
 
 /** Los 9 alérgenos principales en EE. UU. (FDA). */
+/** Etiquetas de cada plato para los filtros de la web. */
+export const DIET_TAGS = ['vegetarian', 'vegan', 'spicy', 'gluten_free'] as const;
+
 export const ALLERGENS = [
   'milk',
   'eggs',

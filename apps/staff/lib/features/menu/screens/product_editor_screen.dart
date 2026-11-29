@@ -39,6 +39,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
   late String? _stationId = _p?.stationId;
   late String? _taxRateId = _p?.taxRateId;
   late final Set<String> _allergens = {...?_p?.allergens};
+  late final Set<String> _tags = {...?_p?.tags};
   late final List<String> _groupIds = [...?_p?.modifierGroupIds];
   late bool _isActive = _p?.isActive ?? true;
   late bool _isAvailable = _p?.isAvailable ?? true;
@@ -87,6 +88,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
       'taxRateId': _taxRateId,
       'prepTimeMinutes': prep,
       'allergens': _allergens.toList(),
+      'tags': _tags.toList(),
       'modifierGroupIds': _groupIds,
       'isActive': _isActive,
       'isAvailable': _isAvailable,
@@ -278,6 +280,22 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                         ),
                       const SizedBox(height: 4),
                       Text('Se muestran al cliente en el orden en que los seleccionas.', style: theme.textTheme.bodySmall),
+                    ]),
+                    _section('Etiquetas', [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final entry in dietTagLabels.entries)
+                            FilterChip(
+                              label: Text(entry.value),
+                              selected: _tags.contains(entry.key),
+                              onSelected: (s) => setState(() => s ? _tags.add(entry.key) : _tags.remove(entry.key)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text('Sirven para los filtros del menú en la web.', style: theme.textTheme.bodySmall),
                     ]),
                     _section('Alérgenos', [
                       Wrap(

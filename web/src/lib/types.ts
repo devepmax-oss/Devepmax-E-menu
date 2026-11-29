@@ -90,6 +90,8 @@ export interface MenuProduct {
   imageUrl: string | null;
   isAvailable: boolean;
   allergens: string[];
+  /** vegetarian, vegan, spicy, gluten_free */
+  tags?: string[];
   prepTimeMinutes: number | null;
   modifierGroups: MenuModifierGroup[];
 }

@@ -284,7 +284,7 @@ export function CheckoutView({ config }: { config: OnlineConfig }) {
     try {
       const result = await api.createOrder({ ...body, clientRequestId: requestRef.current.id }, signedIn ? token : undefined);
       saveCustomer(clean);
-      saveLastOrder({ code: result.order.publicCode, number: result.order.number, lines: state.lines, placedAt: new Date().toISOString() });
+      saveLastOrder({ code: result.order.publicCode, number: result.order.number, placedAt: new Date().toISOString() });
       if (result.payment) {
         setCreated(result);
         setTimeout(() => document.getElementById('pago')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);

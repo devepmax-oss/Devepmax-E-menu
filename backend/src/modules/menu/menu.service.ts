@@ -55,6 +55,7 @@ export class MenuService {
             imageUrl: product.imageUrl,
             isAvailable: product.isAvailable,
             allergens: product.allergens,
+            tags: product.tags ?? [],
             prepTimeMinutes: product.prepTimeMinutes,
             taxRate: (product.taxRate ?? defaultTax)?.rate ?? '0',
             modifierGroups: product.modifierGroups.map(({ modifierGroup: group }) => ({
