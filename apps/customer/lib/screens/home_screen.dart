@@ -11,6 +11,7 @@ import '../data/providers.dart';
 import '../ui/widgets.dart';
 import 'cart_sheet.dart';
 import 'menu_screen.dart';
+import 'product_sheet.dart';
 import 'shell.dart';
 import 'table_pay_screen.dart';
 
@@ -104,9 +105,9 @@ class HomeScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (menu != null && menu.promotions.isNotEmpty) ...[
+              if (menu != null && menu.slides.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                PromoCarousel(promotions: menu.promotions),
+                PromoCarousel(slides: menu.slides, onOpen: (slide) => openSlide(context, ref, menu, slide)),
               ],
               if (menu != null && menu.categories.isNotEmpty) ...[
                 Padding(
@@ -171,11 +172,37 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-/// Promociones que pasan solas de derecha a izquierda cada 5 s (y con el dedo o el mouse).
-/// Al tocarlas se detienen un momento; los puntos dicen cuál se ve.
+/// Qué pasa al tocar un banner: abre el plato, la categoría o lo que cubre la promoción.
+void openSlide(BuildContext context, WidgetRef ref, MenuData menu, CarouselSlide slide) {
+  void goMenu(String? categoryId) {
+    ref.read(menuCategoryProvider.notifier).select(categoryId);
+    ref.read(tabProvider.notifier).go(AppTab.menu);
+  }
+
+  switch (slide.linkType) {
+    case 'PRODUCT':
+      final product = menu.byId[slide.linkId];
+      if (product != null) showProductSheet(context, product);
+    case 'CATEGORY':
+      goMenu(menu.categories.any((c) => c.id == slide.linkId) ? slide.linkId : null);
+    case 'PROMOTION':
+      final promo = menu.promotions.where((p) => p.id == slide.linkId).firstOrNull;
+      final single = promo != null && promo.productIds.length == 1 && promo.categoryIds.isEmpty ? menu.byId[promo.productIds.first] : null;
+      if (single != null) {
+        showProductSheet(context, single);
+      } else {
+        final category = promo?.categoryIds.where((id) => menu.categories.any((c) => c.id == id)).firstOrNull;
+        goMenu(category);
+      }
+  }
+}
+
+/// Banners que pasan solos de derecha a izquierda cada 5 s (y con el dedo o el mouse).
+/// Al tocarlos se detienen un momento; los puntos dicen cuál se ve.
 class PromoCarousel extends StatefulWidget {
-  const PromoCarousel({super.key, required this.promotions});
-  final List<Promotion> promotions;
+  const PromoCarousel({super.key, required this.slides, required this.onOpen});
+  final List<CarouselSlide> slides;
+  final ValueChanged<CarouselSlide> onOpen;
 
   @override
   State<PromoCarousel> createState() => _PromoCarouselState();
@@ -194,6 +221,15 @@ class _PromoCarouselState extends State<PromoCarousel> {
   }
 
   @override
+  void didUpdateWidget(PromoCarousel old) {
+    super.didUpdateWidget(old);
+    if (old.slides.length != widget.slides.length) {
+      if (_page >= widget.slides.length) _page = 0;
+      _start();
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _controller.dispose();
@@ -202,12 +238,12 @@ class _PromoCarouselState extends State<PromoCarousel> {
 
   void _start() {
     _timer?.cancel();
-    if (widget.promotions.length < 2) return;
+    if (widget.slides.length < 2) return;
     // Quien pide menos movimiento en el teléfono no ve el carrusel moverse solo.
     if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) return;
     _timer = Timer.periodic(_every, (_) {
       if (!mounted || !_controller.hasClients) return;
-      final next = (_page + 1) % widget.promotions.length;
+      final next = (_page + 1) % widget.slides.length;
       _controller.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
     });
   }
@@ -215,11 +251,10 @@ class _PromoCarouselState extends State<PromoCarousel> {
   @override
   Widget build(BuildContext context) {
     final t = BrandTokens.of(context);
-    final text = Theme.of(context).textTheme;
-    final promos = widget.promotions;
+    final slides = widget.slides;
     return Column(children: [
       SizedBox(
-        height: 132,
+        height: 150,
         child: Listener(
           // Mientras el cliente lo mueve, no avanza solo; vuelve a avanzar después.
           onPointerDown: (_) => _timer?.cancel(),
@@ -228,40 +263,24 @@ class _PromoCarouselState extends State<PromoCarousel> {
           child: PageView.builder(
             controller: _controller,
             padEnds: false,
-            itemCount: promos.length,
+            itemCount: slides.length,
             onPageChanged: (i) => setState(() => _page = i),
             itemBuilder: (context, i) {
-              final promo = promos[i];
-              final first = i == 0;
+              final slide = slides[i];
               return Padding(
-                padding: EdgeInsets.only(left: i == 0 ? 18 : 5, right: i == promos.length - 1 ? 18 : 5),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: first ? t.primary : t.surface2, borderRadius: BorderRadius.circular(22)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(context.tr('PROMOCIÓN', 'DEAL'),
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: first ? t.onPrimary.withValues(alpha: 0.8) : t.accentText)),
-                    const Spacer(),
-                    Text(promo.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: first ? t.onPrimary : t.text, height: 1.1)),
-                    if (promo.description?.isNotEmpty == true)
-                      Text(promo.description!,
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: first ? t.onPrimary.withValues(alpha: 0.85) : t.muted)),
-                  ]),
-                ),
+                padding: EdgeInsets.only(left: i == 0 ? 18 : 5, right: i == slides.length - 1 ? 18 : 5),
+                child: _SlideCard(slide: slide, highlight: i == 0, onTap: slide.linkType == null ? null : () => widget.onOpen(slide)),
               );
             },
           ),
         ),
       ),
-      if (promos.length > 1) ...[
+      if (slides.length > 1) ...[
         const SizedBox(height: 10),
         Semantics(
-          label: context.tr('Promoción ${_page + 1} de ${promos.length}', 'Deal ${_page + 1} of ${promos.length}'),
+          label: context.tr('Banner ${_page + 1} de ${slides.length}', 'Banner ${_page + 1} of ${slides.length}'),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < promos.length; i++)
+            for (var i = 0; i < slides.length; i++)
               AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -273,5 +292,64 @@ class _PromoCarouselState extends State<PromoCarousel> {
         ),
       ],
     ]);
+  }
+}
+
+/// Una tarjeta del carrusel: con imagen (y texto encima si el restaurante lo pidió) o de color.
+class _SlideCard extends StatelessWidget {
+  const _SlideCard({required this.slide, required this.highlight, this.onTap});
+  final CarouselSlide slide;
+  final bool highlight;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BrandTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final hasImage = slide.imageUrl != null;
+    // Sin imagen: la primera promoción va en el color de la marca, como antes.
+    final colored = !hasImage && slide.isPromotion && highlight;
+    final background = colored ? t.primary : t.surface2;
+    final fg = hasImage ? Colors.white : (colored ? t.onPrimary : t.text);
+    final eyebrow = slide.isPromotion ? context.tr('PROMOCIÓN', 'DEAL') : context.tr('NOVEDAD', 'NEW');
+
+    return Semantics(
+      button: onTap != null,
+      label: '$eyebrow: ${slide.title}',
+      excludeSemantics: true,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(fit: StackFit.expand, children: [
+            if (hasImage)
+              Image.network(slide.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: t.surface3)),
+            if (hasImage && slide.overlay)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.center, colors: [Color(0xA0000000), Color(0x00000000)]),
+                ),
+              ),
+            if (slide.showText)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(eyebrow,
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: hasImage || colored ? fg.withValues(alpha: 0.85) : t.accentText)),
+                  const Spacer(),
+                  Text(slide.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: fg, height: 1.1)),
+                  if (slide.subtitle != null)
+                    Text(slide.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg.withValues(alpha: 0.85))),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+    );
   }
 }

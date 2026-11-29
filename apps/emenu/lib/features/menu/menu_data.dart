@@ -176,10 +176,46 @@ class Promotion {
       );
 }
 
+/// Banner del carrusel de la mesa (Staff → Promociones → Carrusel): anuncio o promoción.
+class CarouselSlide {
+  const CarouselSlide({required this.kind, required this.id, required this.title, this.subtitle, this.imageUrl, this.overlay = true, this.linkType, this.linkId});
+  final String kind;
+  final String id;
+  final String title;
+  final String? subtitle;
+  final String? imageUrl;
+  final bool overlay;
+
+  /// PRODUCT, CATEGORY, PROMOTION o null (no abre nada).
+  final String? linkType;
+  final String? linkId;
+
+  bool get isPromotion => kind == 'promotion';
+  bool get showText => imageUrl == null || overlay;
+
+  factory CarouselSlide.fromJson(Json j, String lang) {
+    final link = j['link'] as Map?;
+    final subtitle = translated(j['translations'], lang, 'subtitle', (j['subtitle'] as String?) ?? '');
+    return CarouselSlide(
+      kind: j['kind'] as String? ?? 'banner',
+      id: j['id'] as String,
+      title: translated(j['translations'], lang, 'title', j['title'] as String? ?? ''),
+      subtitle: subtitle.isEmpty ? null : subtitle,
+      imageUrl: j['imageUrl'] as String?,
+      overlay: j['overlay'] as bool? ?? true,
+      linkType: link?['type'] as String?,
+      linkId: link?['id'] as String?,
+    );
+  }
+}
+
 class MenuData {
-  const MenuData({required this.categories, required this.promotions});
+  const MenuData({required this.categories, required this.promotions, this.slides = const []});
   final List<MenuCategory> categories;
   final List<Promotion> promotions;
+
+  /// Banners arriba del menú, en el orden del restaurante.
+  final List<CarouselSlide> slides;
 
   Map<String, MenuProduct> get byId => {for (final c in categories) for (final p in c.products) p.id: p};
 
@@ -208,6 +244,7 @@ class MenuController extends AsyncNotifier<MenuData> {
   /// Lo último que mandó el servidor: al cambiar de idioma se vuelve a armar sin pedirlo otra vez.
   Json? _menu;
   List<dynamic>? _promotions;
+  List<dynamic>? _slides;
   String? _token;
 
   @override
@@ -235,14 +272,27 @@ class MenuController extends AsyncNotifier<MenuData> {
   Future<void> _fetch() async {
     final dio = ref.read(dioProvider);
     final promosRequest = _fetchPromotions();
+    final slidesRequest = _fetchSlides();
     _menu = await apiCall(() async => (await dio.get<Json>('/menu', queryParameters: {'channel': 'dine_in'})).data!);
     _promotions = await promosRequest;
+    _slides = await slidesRequest;
   }
 
   MenuData _build(String lang) => MenuData(
         categories: [for (final c in _menu?['categories'] as List? ?? const []) MenuCategory.fromJson(c as Json, lang)],
         promotions: [for (final p in _promotions ?? const []) Promotion.fromJson(p as Json, lang)],
+        slides: [for (final s in _slides ?? const []) CarouselSlide.fromJson(s as Json, lang)],
       );
+
+  /// Si el carrusel falla (o el servidor no lo tiene), el menú se muestra igual, sin banner.
+  Future<List<dynamic>> _fetchSlides() async {
+    try {
+      final response = await ref.read(dioProvider).get<Json>('/carousel/public', queryParameters: {'surface': 'tablet'});
+      return response.data?['slides'] as List? ?? const [];
+    } catch (_) {
+      return const [];
+    }
+  }
 
   /// Si las promociones fallan, el menú se muestra igual (sin etiquetas).
   Future<List<dynamic>> _fetchPromotions() async {

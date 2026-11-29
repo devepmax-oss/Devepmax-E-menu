@@ -14,7 +14,7 @@ import { money, toNumber } from '@/lib/format';
 import { hoursLabel, weekSchedule } from '@/lib/hours';
 import { pick } from '@/lib/i18n';
 import { promoBadge, promotionsByProduct } from '@/lib/promos';
-import type { FulfillmentType, MenuProduct, OnlineConfig, PublicMenu, PublicPromotion, WebsiteContent } from '@/lib/types';
+import type { CarouselSlide, FulfillmentType, MenuProduct, OnlineConfig, PublicMenu, PublicPromotion, WebsiteContent } from '@/lib/types';
 import { modeInfo, orderingState } from './menu-view';
 import { ProductSheet } from './product-sheet';
 
@@ -48,12 +48,15 @@ export function HomeView({
   menu,
   promotions,
   popularIds,
+  slides,
 }: {
   config: OnlineConfig;
   website: WebsiteContent | null;
   menu: PublicMenu;
   promotions: PublicPromotion[];
   popularIds: string[];
+  /** null: el servidor todavía no tiene carrusel (se muestran las promociones como antes). */
+  slides: CarouselSlide[] | null;
 }) {
   const lang = useLang();
   const t = useT();
@@ -96,11 +99,46 @@ export function HomeView({
     website?.heroSubtitle ||
     pick(lang, 'Hecho al momento. Pide para recoger o te lo llevamos a la puerta.', 'Made to order. Pick it up or we bring it to your door.');
 
-  const promoCards = promotions.map((p) => {
+  // Promociones y anuncios del carrusel (Staff → Promociones → Carrusel), en ese orden.
+  const promoAction = (p: PublicPromotion | undefined): (() => void) => {
+    if (!p) return () => router.push('/menu');
     const targets = menu.categories.flatMap((c) => c.products.filter((x) => p.productIds.includes(x.id) || p.categoryIds.includes(c.id)));
+    if (targets.length === 1) return () => setOpen(targets[0]);
+    const category = p.categoryIds.find((id) => menu.categories.some((c) => c.id === id));
+    return () => router.push(category ? `/menu#cat-${category}` : '/menu');
+  };
+  const promoImage = (p: PublicPromotion | undefined) =>
+    p ? (menu.categories.flatMap((c) => c.products.filter((x) => p.productIds.includes(x.id) || p.categoryIds.includes(c.id))).find((x) => x.imageUrl)?.imageUrl ?? null) : null;
+  const promoLabel = (p: PublicPromotion | undefined) => {
+    if (!p) return pick(lang, 'Promoción', 'Deal');
     const endsToday = p.endsAt && new Date(p.endsAt).getTime() - now < 24 * 3600_000;
-    return { promo: p, image: targets.find((x) => x.imageUrl)?.imageUrl ?? null, badge: endsToday ? pick(lang, 'Solo hoy', 'Today only') : promoBadge(p, currency), single: targets.length === 1 ? targets[0] : null };
-  });
+    return endsToday ? pick(lang, 'Solo hoy', 'Today only') : promoBadge(p, currency);
+  };
+  type PromoCard = { key: string; title: string; subtitle: string | null; image: string | null; badge: string; showText: boolean; onClick: (() => void) | null };
+  const promoCards: PromoCard[] = slides
+    ? slides.map((s) => {
+        const promo = promotions.find((p) => p.id === (s.kind === 'promotion' ? s.id : s.link?.type === 'PROMOTION' ? s.link.id : ''));
+        let onClick: (() => void) | null = null;
+        if (s.kind === 'promotion' || s.link?.type === 'PROMOTION') onClick = promoAction(promo);
+        else if (s.link?.type === 'PRODUCT') {
+          const product = byId.get(s.link.id);
+          onClick = product ? () => setOpen(product) : null;
+        } else if (s.link?.type === 'CATEGORY') {
+          const id = s.link.id;
+          onClick = () => router.push(`/menu#cat-${id}`);
+        }
+        return {
+          key: `${s.kind}-${s.id}`,
+          title: s.title,
+          subtitle: s.subtitle,
+          image: s.imageUrl ?? (s.kind === 'promotion' ? promoImage(promo) : null),
+          badge: s.kind === 'promotion' ? promoLabel(promo) : pick(lang, 'Novedad', 'New'),
+          showText: !s.imageUrl || s.overlay,
+          onClick,
+        };
+      })
+    : promotions.map((p) => ({ key: p.id, title: p.name, subtitle: p.description, image: promoImage(p), badge: promoLabel(p), showText: true, onClick: promoAction(p) }));
+  const hasNews = !!slides?.some((s) => s.kind === 'banner');
 
   const categories = menu.categories
     .filter((c) => c.products.length)
@@ -275,7 +313,7 @@ export function HomeView({
           <section id="promos" aria-labelledby="h-promos" className="mx-auto flex max-w-[1240px] scroll-mt-20 flex-col gap-5 px-4 pt-10 sm:px-7">
             <div className="flex flex-wrap items-end gap-4">
               <div className="flex-1">
-                <Eyebrow>{t('Promociones', 'Deals')}</Eyebrow>
+                <Eyebrow>{hasNews ? t('Promociones y novedades', 'Deals & news') : t('Promociones', 'Deals')}</Eyebrow>
                 <h2 id="h-promos" className="m-0 mt-1.5 text-[32px] font-extrabold sm:text-[40px]">{t('Para pedir con antojo', 'Treat yourself')}</h2>
               </div>
               {promoCards.length > 1 ? (
@@ -286,22 +324,34 @@ export function HomeView({
               ) : null}
             </div>
             <div ref={promoRow} className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 sm:-mx-7 sm:px-7">
-              {promoCards.map(({ promo, image, badge, single }) => (
-                <button
-                  key={promo.id}
-                  type="button"
-                  onClick={() => (single ? setOpen(single) : router.push('/menu'))}
-                  className="group press relative h-[240px] w-[86%] shrink-0 cursor-pointer snap-start overflow-hidden rounded-[28px] border border-line p-0 text-left text-white sm:h-[260px] sm:w-[calc(50%-8px)] lg:w-[calc(33.333%-11px)]"
-                >
-                  <Photo src={image} />
-                  <Shade strong />
-                  <div className="absolute inset-x-5 bottom-5 flex flex-col items-start gap-2">
-                    <span className="rounded-full bg-accent px-3 py-1 text-[13px] font-extrabold text-on-accent">{badge}</span>
-                    <span className="font-heading text-[26px] leading-[1.05] font-extrabold">{promo.name}</span>
-                    {promo.description ? <span className="line-clamp-2 text-sm text-white/85">{promo.description}</span> : null}
+              {promoCards.map((card) => {
+                const body = (
+                  <>
+                    <Photo src={card.image} />
+                    {card.showText ? (
+                      <>
+                        <Shade strong />
+                        <div className="absolute inset-x-5 bottom-5 flex flex-col items-start gap-2">
+                          <span className="rounded-full bg-accent px-3 py-1 text-[13px] font-extrabold text-on-accent">{card.badge}</span>
+                          <span className="font-heading text-[26px] leading-[1.05] font-extrabold">{card.title}</span>
+                          {card.subtitle ? <span className="line-clamp-2 text-sm text-white/85">{card.subtitle}</span> : null}
+                        </div>
+                      </>
+                    ) : null}
+                  </>
+                );
+                const className =
+                  'group relative h-[240px] w-[86%] shrink-0 snap-start overflow-hidden rounded-[28px] border border-line p-0 text-left text-white sm:h-[260px] sm:w-[calc(50%-8px)] lg:w-[calc(33.333%-11px)]';
+                return card.onClick ? (
+                  <button key={card.key} type="button" onClick={card.onClick} aria-label={card.showText ? undefined : card.title} className={`press cursor-pointer ${className}`}>
+                    {body}
+                  </button>
+                ) : (
+                  <div key={card.key} role={card.showText ? undefined : 'img'} aria-label={card.showText ? undefined : card.title} className={className}>
+                    {body}
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </section>
         ) : null}

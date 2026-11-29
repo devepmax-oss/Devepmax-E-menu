@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:collection/collection.dart';
 import 'package:devepmax_ui/devepmax_ui.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +44,38 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
     if (added == true && mounted) showMessage(context, context.tr('${product.name} agregado a tu pedido', '${product.name} added to your order'));
   }
 
+  /// Tocar un banner: abre el plato, la categoría o lo que cubre la promoción.
+  void _openSlide(CarouselSlide slide, MenuData menu) {
+    void openProduct(String? id) {
+      for (final c in menu.categories) {
+        final p = c.products.firstWhereOrNull((x) => x.id == id);
+        if (p != null) {
+          if (p.isAvailable) _open(c, p, menu);
+          return;
+        }
+      }
+    }
+
+    void openCategory(String? id) {
+      if (id != null && menu.categories.any((c) => c.id == id)) _select(id);
+    }
+
+    switch (slide.linkType) {
+      case 'PRODUCT':
+        openProduct(slide.linkId);
+      case 'CATEGORY':
+        openCategory(slide.linkId);
+      case 'PROMOTION':
+        final promo = menu.promotions.firstWhereOrNull((p) => p.id == slide.linkId);
+        if (promo == null) return;
+        if (promo.productIds.length == 1 && promo.categoryIds.isEmpty) {
+          openProduct(promo.productIds.first);
+        } else {
+          openCategory(promo.categoryIds.firstWhereOrNull((id) => menu.categories.any((c) => c.id == id)));
+        }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = BrandTokens.of(context);
@@ -64,6 +98,7 @@ class _MenuScreenState extends ConsumerState<MenuScreen> {
               category: category,
               menu: data,
               onOpen: (p) => _open(category, p, data),
+              onSlide: (s) => _openSlide(s, data),
               wide: wide,
             );
             if (wide) {
@@ -220,11 +255,12 @@ class _TopBar extends ConsumerWidget {
 // ───────────────────────── Platos ─────────────────────────
 
 class _ProductGrid extends StatelessWidget {
-  const _ProductGrid({required this.controller, required this.category, required this.menu, required this.onOpen, required this.wide});
+  const _ProductGrid({required this.controller, required this.category, required this.menu, required this.onOpen, required this.onSlide, required this.wide});
   final ScrollController controller;
   final MenuCategory category;
   final MenuData menu;
   final ValueChanged<MenuProduct> onOpen;
+  final ValueChanged<CarouselSlide> onSlide;
   final bool wide;
 
   @override
@@ -232,6 +268,11 @@ class _ProductGrid extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final t = BrandTokens.of(context);
     return CustomScrollView(controller: controller, slivers: [
+      if (menu.slides.isNotEmpty)
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(wide ? 28 : 16, wide ? 24 : 12, wide ? 28 : 16, 0),
+          sliver: SliverToBoxAdapter(child: _BannerStrip(slides: menu.slides, onTap: onSlide, height: wide ? 170 : 140)),
+        ),
       SliverPadding(
         padding: EdgeInsets.fromLTRB(wide ? 28 : 16, wide ? 28 : 16, wide ? 28 : 16, 8),
         sliver: SliverToBoxAdapter(
@@ -404,6 +445,174 @@ class _Problem extends StatelessWidget {
           FilledButton(onPressed: onRetry, child: Text(context.tr('Reintentar', 'Try again'))),
         ],
       ]),
+    );
+  }
+}
+
+// ───────────────────────── Banners ─────────────────────────
+
+/// Banners del restaurante arriba del menú: cambian solos cada 6 s, con flechas y puntos.
+class _BannerStrip extends StatefulWidget {
+  const _BannerStrip({required this.slides, required this.onTap, required this.height});
+  final List<CarouselSlide> slides;
+  final ValueChanged<CarouselSlide> onTap;
+  final double height;
+
+  @override
+  State<_BannerStrip> createState() => _BannerStripState();
+}
+
+class _BannerStripState extends State<_BannerStrip> {
+  static const _every = Duration(seconds: 6);
+  final _controller = PageController();
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_BannerStrip old) {
+    super.didUpdateWidget(old);
+    if (old.slides.length != widget.slides.length) {
+      if (_page >= widget.slides.length) _page = 0;
+      _start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    if (widget.slides.length < 2) return;
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) return;
+    _timer = Timer.periodic(_every, (_) => _go(_page + 1));
+  }
+
+  void _go(int page) {
+    if (!mounted || !_controller.hasClients || widget.slides.isEmpty) return;
+    _controller.animateToPage(page % widget.slides.length, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BrandTokens.of(context);
+    final slides = widget.slides;
+    Widget arrow(IconData icon, String label, VoidCallback onPressed) => Material(
+          color: Colors.black54,
+          shape: const CircleBorder(),
+          child: IconButton(tooltip: label, onPressed: onPressed, icon: Icon(icon, color: Colors.white)),
+        );
+    return SizedBox(
+      height: widget.height,
+      child: Listener(
+        onPointerDown: (_) => _timer?.cancel(),
+        onPointerUp: (_) => _start(),
+        onPointerCancel: (_) => _start(),
+        child: Stack(children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: slides.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) => _BannerCard(
+              slide: slides[i],
+              onTap: slides[i].linkType == null ? null : () => widget.onTap(slides[i]),
+            ),
+          ),
+          if (slides.length > 1) ...[
+            Positioned(
+              right: 14,
+              top: 14,
+              child: Row(children: [
+                arrow(Icons.chevron_left_rounded, context.tr('Anterior', 'Previous'), () => _go(_page - 1 + slides.length)),
+                const SizedBox(width: 8),
+                arrow(Icons.chevron_right_rounded, context.tr('Siguiente', 'Next'), () => _go(_page + 1)),
+              ]),
+            ),
+            Positioned(
+              right: 22,
+              bottom: 18,
+              child: Row(children: [
+                for (var i = 0; i < slides.length; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: i == _page ? 20 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(color: i == _page ? Colors.white : Colors.white54, borderRadius: BorderRadius.circular(4)),
+                  ),
+              ]),
+            ),
+          ],
+          // Borde suave para que el banner no se pierda sobre el fondo.
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), border: Border.all(color: t.line)),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _BannerCard extends StatelessWidget {
+  const _BannerCard({required this.slide, this.onTap});
+  final CarouselSlide slide;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BrandTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final hasImage = slide.imageUrl != null;
+    final background = !hasImage && slide.isPromotion ? t.primary : t.surface2;
+    final fg = hasImage ? Colors.white : (slide.isPromotion ? t.onPrimary : t.text);
+    final eyebrow = slide.isPromotion ? context.tr('PROMOCIÓN', 'DEAL') : context.tr('NOVEDAD', 'NEW');
+    return Semantics(
+      button: onTap != null,
+      label: '$eyebrow: ${slide.title}',
+      excludeSemantics: true,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(fit: StackFit.expand, children: [
+            if (hasImage) ProductPhoto(url: slide.imageUrl, icon: Icons.campaign_rounded),
+            if (hasImage && slide.overlay)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.center, colors: [Color(0xA0000000), Color(0x00000000)]),
+                ),
+              ),
+            if (slide.showText)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(26, 20, 130, 20),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                  Text(eyebrow, style: TextStyle(color: fg.withValues(alpha: 0.85), fontWeight: FontWeight.w800, fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(slide.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.headlineMedium?.copyWith(color: fg, fontWeight: FontWeight.w800, height: 1.05)),
+                  if (slide.subtitle != null)
+                    Text(slide.subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg.withValues(alpha: 0.85), fontSize: 15)),
+                ]),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 }

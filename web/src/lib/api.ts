@@ -1,5 +1,5 @@
 import type { Receipt, TablePayIntent, TablePayView } from './table-pay';
-import type { CreatedOrder, OnlineConfig, OrderLineInput, PublicMenu, PublicOrder, PublicPromotion, Quote, ScheduleSlots } from './types';
+import type { CarouselSlide, CreatedOrder, OnlineConfig, OrderLineInput, PublicMenu, PublicOrder, PublicPromotion, Quote, ScheduleSlots } from './types';
 
 /** URL del backend. En el navegador y en el servidor de Next se usa la misma. */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000/api/v1').replace(/\/+$/, '');
@@ -41,6 +41,8 @@ export const api = {
   config: () => request<OnlineConfig>('/online/config'),
   menu: () => request<PublicMenu>('/menu?channel=online'),
   promotions: () => request<PublicPromotion[]>('/promotions/public?channel=online'),
+  /** Banners del inicio, en el orden del restaurante. */
+  carousel: () => request<{ slides: CarouselSlide[] }>('/carousel/public?surface=web'),
   /** Los platos más pedidos (solo el orden). */
   popular: () => request<{ productIds: string[] }>('/website/popular?limit=8'),
   slots: (fulfillmentType: 'PICKUP' | 'DELIVERY') => request<ScheduleSlots>(`/online/slots?fulfillmentType=${fulfillmentType}`),

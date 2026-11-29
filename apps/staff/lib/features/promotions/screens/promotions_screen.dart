@@ -8,6 +8,7 @@ import '../../menu/data/menu_models.dart';
 import '../../menu/menu_controller.dart';
 import '../../menu/widgets/common.dart';
 import '../data/promotions_api.dart';
+import 'carousel_tab.dart';
 import 'promotion_editor.dart';
 
 const _stateLabels = <String, (String, Color)>{
@@ -57,9 +58,12 @@ class PromotionsScreen extends ConsumerWidget {
       }
     }
 
-    return Scaffold(
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Promociones'),
+        bottom: const TabBar(tabs: [Tab(text: 'Promociones'), Tab(text: 'Carrusel')]),
         actions: [
           AppBarAction(
             icon: Icons.add_rounded,
@@ -69,7 +73,8 @@ class PromotionsScreen extends ConsumerWidget {
           const SizedBox(width: 16),
         ],
       ),
-      body: promotions.when(
+      body: TabBarView(children: [
+        promotions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => ErrorView(error: error, onRetry: () => ref.invalidate(promotionsProvider)),
         data: (list) {
@@ -151,6 +156,9 @@ class PromotionsScreen extends ConsumerWidget {
           );
         },
       ),
+        const CarouselTab(),
+      ]),
+    ),
     );
   }
 }

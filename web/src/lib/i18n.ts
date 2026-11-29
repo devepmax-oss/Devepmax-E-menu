@@ -1,4 +1,4 @@
-import type { PublicMenu, PublicPromotion, WebsiteContent, WebsiteTexts } from './types';
+import type { CarouselSlide, PublicMenu, PublicPromotion, WebsiteContent, WebsiteTexts } from './types';
 
 /** Idiomas de la web: español e inglés. */
 export type Lang = 'es' | 'en';
@@ -47,6 +47,16 @@ export function localizePromotions(promotions: PublicPromotion[], lang: Lang): P
     ...p,
     name: translated((p as WithTranslations).translations, lang, 'name', p.name),
     description: translated((p as WithTranslations).translations, lang, 'description', p.description),
+  }));
+}
+
+/** Banners del carrusel en el idioma del cliente. */
+export function localizeSlides(slides: CarouselSlide[], lang: Lang): CarouselSlide[] {
+  if (lang === 'es') return slides;
+  return slides.map((s) => ({
+    ...s,
+    title: translated(s.translations, lang, 'title', s.title),
+    subtitle: translated(s.translations, lang, 'subtitle', s.subtitle),
   }));
 }
 

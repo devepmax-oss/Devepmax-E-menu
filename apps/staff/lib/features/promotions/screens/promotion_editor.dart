@@ -1,12 +1,17 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/ui/feedback.dart';
 import '../../menu/data/menu_models.dart';
 import '../../menu/menu_controller.dart';
+import '../data/carousel_api.dart';
 import '../data/promotions_api.dart';
+import 'banner_preview.dart';
 import '../../menu/widgets/common.dart';
 
 Future<void> openPromotionEditor(BuildContext context, {Promotion? promotion}) {
@@ -47,6 +52,37 @@ class _PromotionEditorState extends ConsumerState<_PromotionEditor> {
   late bool _online = _p?.appliesOnline ?? true;
   late bool _isActive = _p?.isActive ?? true;
   bool _saving = false;
+
+  // Banner en el carrusel
+  late bool _inCarousel = _p?.showInCarousel ?? true;
+  late bool _bannerOverlay = _p?.bannerOverlay ?? true;
+  Uint8List? _bannerBytes;
+  String _bannerName = 'banner.jpg';
+  bool _removeBanner = false;
+  bool get _hasBanner => _bannerBytes != null || (_p?.bannerImageUrl != null && !_removeBanner);
+
+  Future<void> _pickBanner() async {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400);
+    if (file == null) return;
+    final bytes = await file.readAsBytes();
+    setState(() {
+      _bannerBytes = bytes;
+      _bannerName = file.name;
+      _removeBanner = false;
+    });
+  }
+
+  Future<void> _saveBanner(String id) async {
+    final api = ref.read(carouselApiProvider);
+    if (_p == null || _inCarousel != _p!.showInCarousel || _bannerOverlay != _p!.bannerOverlay) {
+      await api.updatePromotion(id, {'showInCarousel': _inCarousel, 'overlay': _bannerOverlay});
+    }
+    if (_bannerBytes != null) {
+      await api.setPromotionImage(id, _bannerBytes!, _bannerName);
+    } else if (_removeBanner && _p?.bannerImageUrl != null) {
+      await api.removePromotionImage(id);
+    }
+  }
 
   static String _trim(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
@@ -93,12 +129,11 @@ class _PromotionEditorState extends ConsumerState<_PromotionEditor> {
     setState(() => _saving = true);
     try {
       final api = ref.read(promotionsApiProvider);
-      if (isNew) {
-        await api.create(data);
-      } else {
-        await api.update(_p!.id, data);
-      }
+      final id = isNew ? await api.create(data) : _p!.id;
+      if (!isNew) await api.update(id, data);
+      await _saveBanner(id);
       ref.invalidate(promotionsProvider);
+      ref.invalidate(carouselProvider);
       if (mounted) {
         showSuccess(context, 'Promoción guardada');
         Navigator.pop(context);
@@ -238,6 +273,57 @@ class _PromotionEditorState extends ConsumerState<_PromotionEditor> {
                           value: _isActive,
                           onChanged: (v) => setState(() => _isActive = v),
                         ),
+                      ]),
+                      _card('Banner en el carrusel', [
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Mostrar en el carrusel'),
+                          subtitle: const Text('Sale arriba en la app, la web y la tablet. Si lo apagas, el descuento sigue funcionando.'),
+                          value: _inCarousel,
+                          onChanged: (v) => setState(() => _inCarousel = v),
+                        ),
+                        if (_inCarousel) ...[
+                          const SizedBox(height: 8),
+                          Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                            FilledButton.tonalIcon(
+                              onPressed: _pickBanner,
+                              icon: const Icon(Icons.add_photo_alternate_rounded),
+                              label: Text(_hasBanner ? 'Cambiar imagen' : 'Subir imagen'),
+                            ),
+                            if (_hasBanner)
+                              TextButton(
+                                onPressed: () => setState(() {
+                                  _bannerBytes = null;
+                                  _removeBanner = true;
+                                }),
+                                child: const Text('Quitar'),
+                              ),
+                          ]),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Opcional. 1200×600 o parecido, JPG o PNG, hasta 8 MB. Sin imagen sale la tarjeta de color de siempre.',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          if (_hasBanner)
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text('Texto encima de la imagen'),
+                              subtitle: const Text('El nombre de la promoción. Apágalo si tu diseño ya lo trae.'),
+                              value: _bannerOverlay,
+                              onChanged: (v) => setState(() => _bannerOverlay = v),
+                            ),
+                          const SizedBox(height: 12),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: BannerPreview(
+                              title: _name.text.trim(),
+                              isPromotion: true,
+                              imageUrl: _removeBanner ? null : _p?.bannerImageUrl,
+                              imageBytes: _bannerBytes,
+                              overlay: _bannerOverlay,
+                            ),
+                          ),
+                        ],
                       ]),
                     ]),
                   ),

@@ -216,13 +216,62 @@ class Promotion {
 }
 
 /// El menú del canal web con sus promociones y el orden de lo más pedido.
+/// Un banner del carrusel de Inicio: anuncio del restaurante o promoción (Staff → Promociones → Carrusel).
+class CarouselSlide {
+  const CarouselSlide({required this.kind, required this.id, required this.title, this.subtitle, this.imageUrl, this.overlay = true, this.linkType, this.linkId});
+  final String kind;
+  final String id;
+  final String title;
+  final String? subtitle;
+  final String? imageUrl;
+
+  /// Texto encima de la imagen (sin imagen, el texto siempre se ve).
+  final bool overlay;
+
+  /// PRODUCT, CATEGORY, PROMOTION o null (no abre nada).
+  final String? linkType;
+  final String? linkId;
+
+  bool get isPromotion => kind == 'promotion';
+  bool get showText => imageUrl == null || overlay;
+
+  factory CarouselSlide.fromJson(Json j, String lang) {
+    final link = j['link'] as Map?;
+    final subtitle = translated(j['translations'], lang, 'subtitle', (j['subtitle'] as String?) ?? '');
+    return CarouselSlide(
+      kind: j['kind'] as String? ?? 'banner',
+      id: j['id'] as String,
+      title: translated(j['translations'], lang, 'title', j['title'] as String? ?? ''),
+      subtitle: subtitle.isEmpty ? null : subtitle,
+      imageUrl: mediaUrl(j['imageUrl'] as String?),
+      overlay: j['overlay'] as bool? ?? true,
+      linkType: link?['type'] as String?,
+      linkId: link?['id'] as String?,
+    );
+  }
+
+  /// Para un servidor sin carrusel todavía: cada promoción es una tarjeta de color.
+  factory CarouselSlide.fromPromotion(Promotion p) => CarouselSlide(
+        kind: 'promotion',
+        id: p.id,
+        title: p.name,
+        subtitle: (p.description ?? '').isEmpty ? null : p.description,
+        linkType: 'PROMOTION',
+        linkId: p.id,
+      );
+}
+
 class MenuData {
-  MenuData({required this.categories, required this.promotions, required this.popularIds})
-      : byId = {for (final c in categories) for (final p in c.products) p.id: p};
+  MenuData({required this.categories, required this.promotions, required this.popularIds, List<CarouselSlide>? slides})
+      : byId = {for (final c in categories) for (final p in c.products) p.id: p},
+        slides = slides ?? [for (final p in promotions) CarouselSlide.fromPromotion(p)];
   final List<MenuCategory> categories;
   final List<Promotion> promotions;
   final List<String> popularIds;
   final Map<String, MenuProduct> byId;
+
+  /// Lo que sale arriba en Inicio, en el orden del restaurante.
+  final List<CarouselSlide> slides;
 
   List<MenuProduct> get popular {
     final list = [for (final id in popularIds) if (byId[id] case final p? when p.isAvailable) p];

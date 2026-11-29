@@ -57,6 +57,9 @@ class Promotion {
     required this.categoryIds,
     required this.comboSlots,
     required this.timesApplied,
+    this.bannerImageUrl,
+    this.bannerOverlay = true,
+    this.showInCarousel = true,
   });
 
   final String id;
@@ -80,6 +83,11 @@ class Promotion {
   final List<ComboSlot> comboSlots;
   final int timesApplied;
 
+  /// Carrusel de la app, la web y la tablet.
+  final String? bannerImageUrl;
+  final bool bannerOverlay;
+  final bool showInCarousel;
+
   factory Promotion.fromJson(Json j) => Promotion(
         id: j['id'] as String,
         name: j['name'] as String,
@@ -99,6 +107,9 @@ class Promotion {
         categoryIds: ((j['categoryIds'] as List?) ?? const []).cast<String>(),
         comboSlots: ((j['comboSlots'] as List?) ?? const []).map((s) => ComboSlot.fromJson(s as Json)).toList(),
         timesApplied: j['timesApplied'] as int? ?? 0,
+        bannerImageUrl: j['bannerImageUrl'] as String?,
+        bannerOverlay: j['bannerOverlay'] as bool? ?? true,
+        showInCarousel: j['showInCarousel'] as bool? ?? true,
       );
 }
 
@@ -148,7 +159,8 @@ class PromotionsApi {
         return response.data!.map((p) => Promotion.fromJson(p as Json)).toList();
       });
 
-  Future<void> create(Json data) => _call(() => _dio.post('/promotions', data: data));
+  /// Devuelve el id de la promoción nueva.
+  Future<String> create(Json data) => _call(() async => (await _dio.post<Json>('/promotions', data: data)).data!['id'] as String);
   Future<void> update(String id, Json data) => _call(() => _dio.patch('/promotions/$id', data: data));
   Future<void> delete(String id) => _call(() => _dio.delete('/promotions/$id'));
 }

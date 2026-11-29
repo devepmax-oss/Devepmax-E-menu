@@ -175,7 +175,7 @@ export class CarouselService {
       },
     });
     await this.audit.log(actor, 'carousel.banner_created', 'banner', banner.id);
-    return this.list();
+    return { createdId: banner.id, ...(await this.list()) };
   }
 
   async updateBanner(actor: EmployeeActor, id: string, dto: BannerDto) {

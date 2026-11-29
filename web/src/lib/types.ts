@@ -142,6 +142,19 @@ export interface PublicPromotion {
   categoryIds: string[];
 }
 
+/** Banner del carrusel (Staff → Promociones → Carrusel): anuncio o promoción. */
+export interface CarouselSlide {
+  kind: 'banner' | 'promotion';
+  id: string;
+  title: string;
+  subtitle: string | null;
+  translations?: unknown;
+  imageUrl: string | null;
+  /** Texto encima de la imagen. */
+  overlay: boolean;
+  link: { type: 'PRODUCT' | 'CATEGORY' | 'PROMOTION'; id: string } | null;
+}
+
 export interface OrderLineInput {
   productId: string;
   quantity: number;
