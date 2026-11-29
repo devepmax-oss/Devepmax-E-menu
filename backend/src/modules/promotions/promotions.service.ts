@@ -44,6 +44,9 @@ export function toPromotionView(p: PromotionWithRelations) {
     priority: p.priority,
     isActive: p.isActive,
     state: promotionState(p),
+    bannerImageUrl: p.bannerImageUrl,
+    bannerOverlay: p.bannerOverlay,
+    showInCarousel: p.showInCarousel,
     productIds: p.targets.flatMap((t) => (t.productId ? [t.productId] : [])),
     categoryIds: p.targets.flatMap((t) => (t.categoryId ? [t.categoryId] : [])),
     comboSlots: p.comboSlots.map((s) => ({

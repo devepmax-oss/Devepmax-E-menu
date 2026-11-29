@@ -914,6 +914,36 @@ model IdempotencyKey {
 }
 
 // ───────────── Promociones ─────────────
+/// Anuncio del carrusel (novedades, eventos) sin descuento. Va junto con las promociones.
+model Banner {
+  id            String     @id @default(cuid())
+  title         String
+  subtitle      String?
+  translations  Json? // { en: { title, subtitle } }
+  imageUrl      String?
+  overlay       Boolean    @default(true) // texto encima de la imagen
+  linkType      BannerLink @default(NONE)
+  linkId        String?
+  showApp       Boolean    @default(true)
+  showWeb       Boolean    @default(true)
+  showTablet    Boolean    @default(true)
+  startsAt      DateTime?
+  endsAt        DateTime?
+  isActive      Boolean    @default(true)
+  carouselOrder Int        @default(0)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([isActive])
+}
+
+enum BannerLink {
+  NONE
+  PRODUCT
+  CATEGORY
+  PROMOTION
+}
+
 enum PromotionType {
   PERCENT_OFF // 15 % en hamburguesas
   AMOUNT_OFF // $2 menos por unidad
@@ -938,6 +968,11 @@ model Promotion {
   endsAt         DateTime?
   priority       Int                  @default(0)
   isActive       Boolean              @default(true)
+  // Carrusel de la app, la web y la tablet: imagen opcional, texto encima y orden.
+  bannerImageUrl String?
+  bannerOverlay  Boolean              @default(true)
+  showInCarousel Boolean              @default(true)
+  carouselOrder  Int                  @default(0)
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
   targets        PromotionTarget[]

@@ -11,6 +11,7 @@ import { PayrollModule } from './modules/payroll/payroll.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { SuggestionsModule } from './modules/suggestions/suggestions.module';
 import { WebsiteModule } from './modules/website/website.module';
+import { CarouselModule } from './modules/carousel/carousel.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { Module } from '@nestjs/common';
 import { HealthController } from './health/health.controller';
@@ -54,6 +55,7 @@ import { StorageModule } from './storage/storage.module';
     PayrollModule,
     DashboardModule,
     WebsiteModule,
+    CarouselModule,
     SuggestionsModule,
   ],
   controllers: [HealthController],
