@@ -41,6 +41,16 @@ class MenuApi {
       });
   Future<void> updateProduct(String id, Json data) => _call(() => _dio.patch('/menu/products/$id', data: data));
   Future<void> deleteProduct(String id) => _call(() => _dio.delete('/menu/products/$id'));
+
+  // "Va bien con" de un plato
+  Future<Json> getPairings(String productId) => _call(() async {
+        final response = await _dio.get<Json>('/suggestions/products/$productId');
+        return response.data!;
+      });
+  Future<Json> setPairings(String productId, Json data) => _call(() async {
+        final response = await _dio.put<Json>('/suggestions/products/$productId', data: data);
+        return response.data!;
+      });
   Future<void> setProductAvailability(String id, bool isAvailable) =>
       _call(() => _dio.patch('/menu/products/$id/availability', data: {'isAvailable': isAvailable}));
   Future<void> removeProductImage(String id) => _call(() => _dio.delete('/menu/products/$id/image'));

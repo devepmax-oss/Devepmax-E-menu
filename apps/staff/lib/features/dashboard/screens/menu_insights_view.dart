@@ -53,6 +53,15 @@ final menuInsightsProvider = FutureProvider.autoDispose.family<MJson, (String, S
   }
 });
 
+final suggestionInsightsProvider = FutureProvider.autoDispose.family<MJson, (String, String)>((ref, period) async {
+  final dio = ref.watch(dioProvider);
+  try {
+    return (await dio.get<MJson>('/dashboard/suggestions', queryParameters: {'from': period.$1, 'to': period.$2})).data!;
+  } catch (error) {
+    throw ApiException.from(error);
+  }
+});
+
 final kitchenTimesProvider = FutureProvider.autoDispose.family<MJson, (String, String)>((ref, period) async {
   final dio = ref.watch(dioProvider);
   try {
@@ -252,18 +261,28 @@ class _Tag extends StatelessWidget {
 /// Esqueleto común: período arriba y el contenido del análisis abajo.
 /// [watch] y [refresh] dicen de dónde salen los datos (menú o cocina).
 class _InsightsFrame extends ConsumerWidget {
-  const _InsightsFrame({required this.period, required this.onPeriod, required this.builder, this.kitchen = false});
+  const _InsightsFrame({super.key, required this.period, required this.onPeriod, required this.builder, this.kitchen = false, this.suggestions = false, this.header});
   final MenuPeriod period;
   final ValueChanged<MenuPeriod> onPeriod;
   final Widget Function(BuildContext context, MJson data) builder;
   final bool kitchen;
+  final bool suggestions;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = BrandTokens.of(context);
-    final async = kitchen ? ref.watch(kitchenTimesProvider(period.key)) : ref.watch(menuInsightsProvider(period.key));
+    final async = kitchen
+        ? ref.watch(kitchenTimesProvider(period.key))
+        : suggestions
+            ? ref.watch(suggestionInsightsProvider(period.key))
+            : ref.watch(menuInsightsProvider(period.key));
+    final value = async.value;
+    final barData = suggestions && value != null ? <String, dynamic>{'days': (value['period'] as MJson?)?['days']} : value;
     void refresh() {
-      if (kitchen) {
+      if (suggestions) {
+        ref.invalidate(suggestionInsightsProvider(period.key));
+      } else if (kitchen) {
         ref.invalidate(kitchenTimesProvider(period.key));
       } else {
         ref.invalidate(menuInsightsProvider(period.key));
@@ -273,7 +292,8 @@ class _InsightsFrame extends ConsumerWidget {
       color: t.bg,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const SizedBox(height: 8),
-        _PeriodBar(period: period, onPeriod: onPeriod, data: async.value),
+        if (header != null) header!,
+        _PeriodBar(period: period, onPeriod: onPeriod, data: barData),
         Expanded(
           child: async.when(
             loading: () => const Center(child: CircularProgressIndicator()),
@@ -305,10 +325,28 @@ class _MenuInsightsViewState extends State<MenuInsightsView> {
   /// null = todos; 'none' = sin receta; o un cuadrante.
   String? _filter;
   String _sort = 'margin';
+  bool _suggestions = false;
 
   @override
   Widget build(BuildContext context) {
-    return _InsightsFrame(period: widget.period, onPeriod: widget.onPeriod, builder: _content);
+    final header = Padding(
+      padding: EdgeInsets.fromLTRB(pagePadding(context), 0, pagePadding(context), 4),
+      child: Wrap(spacing: 8, children: [
+        ChoiceChip(label: const Text('Platos'), selected: !_suggestions, showCheckmark: false, onSelected: (_) => setState(() => _suggestions = false)),
+        ChoiceChip(label: const Text('Sugerencias'), selected: _suggestions, showCheckmark: false, onSelected: (_) => setState(() => _suggestions = true)),
+      ]),
+    );
+    if (_suggestions) {
+      return _InsightsFrame(
+        key: const ValueKey('suggestions'),
+        period: widget.period,
+        onPeriod: widget.onPeriod,
+        suggestions: true,
+        header: header,
+        builder: (context, data) => _SuggestionsBody(data: data),
+      );
+    }
+    return _InsightsFrame(key: const ValueKey('dishes'), period: widget.period, onPeriod: widget.onPeriod, header: header, builder: _content);
   }
 
   Widget _content(BuildContext context, MJson data) {
@@ -918,4 +956,129 @@ String _when(Object? isoDate) {
   if (d == null) return '';
   final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
   return '${_short(d)}, $h:${d.minute.toString().padLeft(2, '0')} ${d.hour < 12 ? 'a. m.' : 'p. m.'}';
+}
+
+// ───────────────────────── Sugerencias ─────────────────────────
+
+const _suggestionKinds = {'chosen': 'Elegida', 'together': 'Pedida junto', 'popular': 'Más pedido', 'combo': 'Combo'};
+
+/// Se mostró bastante y casi nadie la toma: conviene cambiarla.
+bool _weakSuggestion(MJson r) => _i(r['shown']) >= 30 && r['acceptance'] != null && _d(r['acceptance']) < 5;
+
+/// Menú → Sugerencias: cuánto se vendió por "Va bien con" y "Hazlo combo", y cuáles funcionan.
+class _SuggestionsBody extends StatefulWidget {
+  const _SuggestionsBody({required this.data});
+  final MJson data;
+
+  @override
+  State<_SuggestionsBody> createState() => _SuggestionsBodyState();
+}
+
+class _SuggestionsBodyState extends State<_SuggestionsBody> {
+  String _sort = 'sales';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BrandTokens.of(context);
+    final pad = pagePadding(context);
+    final s = (widget.data['summary'] as MJson?) ?? const {};
+    final ch = (s['byChannel'] as MJson?) ?? const {};
+    final rows = ((widget.data['rows'] as List?) ?? const []).cast<MJson>().toList();
+    if (rows.isEmpty) {
+      return ListView(children: const [
+        SizedBox(height: 60),
+        EmptyState(
+          icon: Icons.auto_awesome_rounded,
+          message: 'Todavía no hay sugerencias en este período. Elige "Va bien con" en la ficha de cada plato o crea combos en Promociones.',
+        ),
+      ]);
+    }
+    double rate(MJson r) => r['acceptance'] == null ? -1 : _d(r['acceptance']);
+    rows.sort((a, b) => switch (_sort) {
+          'best' => rate(b).compareTo(rate(a)),
+          'worst' => (a['acceptance'] == null ? 1e9 : rate(a)).compareTo(b['acceptance'] == null ? 1e9 : rate(b)),
+          _ => _d(b['sales']).compareTo(_d(a['sales'])),
+        });
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(pad, 4, pad, 32),
+      children: [
+        _Grid(minWidth: 200, children: [
+          _Kpi(
+            label: 'Vendido por sugerencias',
+            value: formatMoney(_d(s['sales'])),
+            icon: Icons.auto_awesome_rounded,
+            note: s['percentOfSales'] == null ? null : '${_pct(s['percentOfSales'])} de las ventas',
+            noteColor: t.success,
+          ),
+          _Kpi(
+            label: 'Aceptación',
+            value: _pct(s['acceptance']),
+            icon: Icons.touch_app_rounded,
+            note: '${_i(s['added'])} de ${_i(s['shown'])} veces que se mostró',
+          ),
+          _Kpi(
+            label: 'Combos completados',
+            value: '${_i(s['combosCompleted'])}',
+            icon: Icons.local_offer_rounded,
+            note: 'descuento dado ${formatMoney(_d(s['comboDiscount']))}',
+          ),
+          _Kpi(
+            label: 'Por canal',
+            value: formatMoney(_d(ch['online']) + _d(ch['table']) + _d(ch['pos'])),
+            icon: Icons.storefront_rounded,
+            note: 'Web ${formatMoney(_d(ch['online']))} · Mesa ${formatMoney(_d(ch['table']))} · Caja ${formatMoney(_d(ch['pos']))}',
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'Cada sugerencia',
+          subtitle: 'Con qué plato (o combo) se ofreció, cuántas veces se mostró y cuántas se agregó.',
+          children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final e in const {'sales': 'Más vendido', 'best': 'Mejor aceptación', 'worst': 'Peor aceptación'}.entries)
+                ChoiceChip(label: Text(e.value), selected: _sort == e.key, showCheckmark: false, onSelected: (_) => setState(() => _sort = e.key)),
+            ]),
+            const SizedBox(height: 8),
+            for (final r in rows) _SuggestionRow(row: r),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _SuggestionRow extends StatelessWidget {
+  const _SuggestionRow({required this.row});
+  final MJson row;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BrandTokens.of(context);
+    final acc = row['acceptance'];
+    final weak = _weakSuggestion(row);
+    final accColor = acc == null ? t.muted : (weak ? t.danger : (_d(acc) >= 20 ? t.success : t.text));
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${row['productName']}', style: Theme.of(context).textTheme.titleSmall),
+            Text('con ${row['baseName']}', style: TextStyle(color: t.muted, fontSize: 13)),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, runSpacing: 4, children: [
+              _Tag(_suggestionKinds[row['kind']] ?? '${row['kind']}', row['kind'] == 'combo' ? t.warning : t.info),
+              if (weak) _Tag('Casi nadie la toma: cámbiala', t.danger, icon: Icons.priority_high_rounded),
+            ]),
+          ]),
+        ),
+        const SizedBox(width: 12),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(formatMoney(_d(row['sales'])), style: Theme.of(context).textTheme.titleSmall),
+          Text(_pct(acc), style: TextStyle(color: accColor, fontWeight: FontWeight.w800)),
+          Text('${_i(row['added'])} de ${_i(row['shown'])}', style: TextStyle(color: t.faint, fontSize: 12)),
+        ]),
+      ]),
+    );
+  }
 }

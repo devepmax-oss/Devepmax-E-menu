@@ -7,6 +7,7 @@ import '../../../core/ui/feedback.dart';
 import '../data/menu_models.dart';
 import '../menu_controller.dart';
 import '../widgets/common.dart';
+import 'pairings_section.dart';
 
 Future<void> openProductEditor(BuildContext context, {required String categoryId, Product? product}) {
   return Navigator.of(context).push(MaterialPageRoute<void>(
@@ -280,6 +281,12 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                         ),
                       const SizedBox(height: 4),
                       Text('Se muestran al cliente en el orden en que los seleccionas.', style: theme.textTheme.bodySmall),
+                    ]),
+                    _section('Va bien con', [
+                      if (_p != null)
+                        PairingsSection(productId: _p!.id)
+                      else
+                        Text('Guarda el plato para elegir qué sugerir con él.', style: theme.textTheme.bodySmall),
                     ]),
                     _section('Etiquetas', [
                       Wrap(

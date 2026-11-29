@@ -67,8 +67,20 @@ class PosGroup {
       );
 }
 
+/// Una sugerencia "Va bien con" que el servidor eligió para un plato.
+typedef PosPair = ({String productId, String kind});
+
 class PosProduct {
-  const PosProduct({required this.id, required this.name, required this.price, this.imageUrl, required this.isAvailable, required this.groups, this.sku});
+  const PosProduct({
+    required this.id,
+    required this.name,
+    required this.price,
+    this.imageUrl,
+    required this.isAvailable,
+    required this.groups,
+    this.sku,
+    this.pairs = const [],
+  });
   final String id;
   final String name;
   final double price;
@@ -76,6 +88,7 @@ class PosProduct {
   final bool isAvailable;
   final List<PosGroup> groups;
   final String? sku;
+  final List<PosPair> pairs;
 
   /// Se agrega con un toque si no tiene opciones que elegir.
   bool get quickAdd => groups.isEmpty;
@@ -88,6 +101,10 @@ class PosProduct {
         isAvailable: j['isAvailable'] as bool? ?? true,
         groups: [for (final g in j['modifierGroups'] as List? ?? const []) PosGroup.fromJson(g as PJson)],
         sku: j['sku'] as String?,
+        pairs: [
+          for (final p in j['pairs'] as List? ?? const [])
+            (productId: (p as PJson)['productId'] as String, kind: p['kind'] as String? ?? 'chosen'),
+        ],
       );
 }
 
@@ -142,13 +159,16 @@ class PosMenuController extends AsyncNotifier<List<PosCategory>> {
 // ───────────────────────── La orden que se arma ─────────────────────────
 
 class PosLine {
-  const PosLine({required this.key, required this.product, required this.options, required this.quantity, this.notes, this.seat});
+  const PosLine({required this.key, required this.product, required this.options, required this.quantity, this.notes, this.seat, this.suggestion});
   final String key;
   final PosProduct product;
   final List<PosOption> options;
   final int quantity;
   final String? notes;
   final int? seat;
+
+  /// De qué sugerencia salió ({kind, from}); solo para medirlas.
+  final PJson? suggestion;
 
   double get unitPrice => product.price + options.fold<double>(0, (s, o) => s + o.price);
   double get total => unitPrice * quantity;
@@ -161,6 +181,7 @@ class PosLine {
         quantity: quantity ?? this.quantity,
         notes: clearNotes ? null : (notes ?? this.notes),
         seat: seat,
+        suggestion: suggestion,
       );
 
   PJson toOrderLine() => {
@@ -169,6 +190,7 @@ class PosLine {
         'optionIds': optionIds,
         if (notes != null && notes!.isNotEmpty) 'notes': notes,
         if (seat != null) 'seat': seat,
+        if (suggestion != null) 'suggestion': suggestion,
       };
 }
 
@@ -191,13 +213,24 @@ extension PosModeInfo on PosMode {
 }
 
 class PosOrder {
-  const PosOrder({this.lines = const [], this.mode = PosMode.here, this.tableId, this.customerName = '', this.customerPhone = '', this.notes = ''});
+  const PosOrder({
+    this.lines = const [],
+    this.mode = PosMode.here,
+    this.tableId,
+    this.customerName = '',
+    this.customerPhone = '',
+    this.notes = '',
+    this.offersHidden = false,
+  });
   final List<PosLine> lines;
   final PosMode mode;
   final String? tableId;
   final String customerName;
   final String customerPhone;
   final String notes;
+
+  /// El cajero ocultó el recordatorio "Ofrece" en esta orden.
+  final bool offersHidden;
 
   int get count => lines.fold(0, (s, l) => s + l.quantity);
   double get estimate => lines.fold(0, (s, l) => s + l.total);
@@ -210,6 +243,7 @@ class PosOrder {
     String? customerName,
     String? customerPhone,
     String? notes,
+    bool? offersHidden,
   }) =>
       PosOrder(
         lines: lines ?? this.lines,
@@ -218,6 +252,7 @@ class PosOrder {
         customerName: customerName ?? this.customerName,
         customerPhone: customerPhone ?? this.customerPhone,
         notes: notes ?? this.notes,
+        offersHidden: offersHidden ?? this.offersHidden,
       );
 
   /// Qué falta para poder enviarla (null = lista).
@@ -243,7 +278,7 @@ class PosOrderController extends Notifier<PosOrder> {
     if (tableId != null) state = state.copyWith(mode: PosMode.table, tableId: tableId);
   }
 
-  void add(PosProduct product, List<PosOption> options, {int quantity = 1, String? notes}) {
+  void add(PosProduct product, List<PosOption> options, {int quantity = 1, String? notes, PJson? suggestion}) {
     final ids = ([for (final o in options) o.id]..sort()).join(',');
     final note = notes?.trim();
     final index = state.lines.indexWhere((l) => l.product.id == product.id && l.optionIds.join(',') == ids && (l.notes ?? '') == (note ?? ''));
@@ -261,8 +296,20 @@ class PosOrderController extends Notifier<PosOrder> {
         options: options,
         quantity: quantity,
         notes: note == null || note.isEmpty ? null : note,
+        suggestion: suggestion,
       ),
     ]);
+  }
+
+  void hideOffers() => state = state.copyWith(offersHidden: true);
+
+  final _seen = <String>{};
+
+  /// Avisa al servidor qué sugerencias se mostraron (una vez por orden; si falla, no importa).
+  void reportSeen(List<PJson> items) {
+    final fresh = [for (final i in items) if (_seen.add('${i['kind']}|${i['from']}|${i['productId']}')) i];
+    if (fresh.isEmpty) return;
+    ref.read(dioProvider).post<void>('/suggestions/seen', data: {'items': fresh}).ignore();
   }
 
   void setQuantity(String key, int quantity) {
@@ -282,6 +329,7 @@ class PosOrderController extends Notifier<PosOrder> {
   void setOrderNotes(String notes) => state = state.copyWith(notes: notes);
   void clear() {
     _requestId = null;
+    _seen.clear();
     state = PosOrder(mode: state.mode == PosMode.table ? PosMode.here : state.mode);
   }
 
@@ -328,13 +376,42 @@ class PosOrderController extends Notifier<PosOrder> {
 
 // ───────────────────────── Totales reales ─────────────────────────
 
+/// "Hazlo combo": qué falta para completar un combo y cuánto ahorra cada opción.
+class PosComboHint {
+  const PosComboHint({required this.promotionId, required this.name, required this.slotName, required this.saving, required this.candidates});
+  final String promotionId;
+  final String name;
+  final String slotName;
+  final double saving;
+  final List<({String productId, double saving})> candidates;
+
+  factory PosComboHint.fromJson(PJson j) => PosComboHint(
+        promotionId: j['promotionId'] as String,
+        name: j['name'] as String? ?? 'Combo',
+        slotName: j['slotName'] as String? ?? '',
+        saving: parseMoney(j['saving']),
+        candidates: [
+          for (final c in j['candidates'] as List? ?? const [])
+            (productId: (c as PJson)['productId'] as String, saving: parseMoney(c['saving'])),
+        ],
+      );
+}
+
 class PosQuote {
-  const PosQuote({required this.subtotal, required this.discountTotal, required this.taxTotal, required this.total, required this.promotions});
+  const PosQuote({
+    required this.subtotal,
+    required this.discountTotal,
+    required this.taxTotal,
+    required this.total,
+    required this.promotions,
+    this.comboHints = const [],
+  });
   final double subtotal;
   final double discountTotal;
   final double taxTotal;
   final double total;
   final List<({String name, double amount})> promotions;
+  final List<PosComboHint> comboHints;
 
   factory PosQuote.fromJson(PJson j) {
     final totals = j['totals'] as PJson? ?? const {};
@@ -346,6 +423,7 @@ class PosQuote {
       promotions: [
         for (final p in j['promotions'] as List? ?? const []) (name: (p as PJson)['name'] as String? ?? 'Promoción', amount: parseMoney(p['amount'])),
       ],
+      comboHints: [for (final h in j['comboHints'] as List? ?? const []) PosComboHint.fromJson(h as PJson)],
     );
   }
 }
@@ -362,3 +440,36 @@ final posQuoteProvider = FutureProvider.autoDispose<PosQuote?>((ref) async {
   return _call(() async => PosQuote.fromJson(
       (await dio.post<PJson>('/orders/quote', data: {'items': [for (final l in lines) l.toOrderLine()]})).data!));
 });
+
+// ───────────────────────── Recordatorio "Ofrece" ─────────────────────────
+
+typedef PosOffer = ({PosProduct product, String kind, String from, double? saving});
+
+/// Qué ofrecer con la orden: primero lo que completa un combo (con su ahorro), luego
+/// "Va bien con" de lo último que se agregó. Nada que ya esté en la orden ni agotado; hasta 3.
+({List<PosOffer> offers, PosComboHint? combo}) posOffers(PosOrder order, List<PosCategory> menu, PosQuote? quote) {
+  final byId = {for (final c in menu) for (final p in c.products) p.id: p};
+  final inOrder = {for (final l in order.lines) l.product.id};
+  final out = <PosOffer>[];
+  final taken = <String>{};
+  void add(String id, String kind, String from, double? saving) {
+    if (out.length >= 3 || inOrder.contains(id) || taken.contains(id)) return;
+    final p = byId[id];
+    if (p == null || !p.isAvailable) return;
+    taken.add(id);
+    out.add((product: p, kind: kind, from: from, saving: saving));
+  }
+
+  final combo = quote?.comboHints.isNotEmpty == true ? quote!.comboHints.first : null;
+  if (combo != null) {
+    for (final c in combo.candidates.take(2)) {
+      add(c.productId, 'combo', combo.promotionId, c.saving);
+    }
+  }
+  for (final line in order.lines.reversed) {
+    for (final pair in line.product.pairs) {
+      add(pair.productId, pair.kind, line.product.id, null);
+    }
+  }
+  return (offers: out, combo: out.any((o) => o.kind == 'combo') ? combo : null);
+}

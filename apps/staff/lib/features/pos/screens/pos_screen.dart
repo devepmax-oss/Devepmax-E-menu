@@ -242,8 +242,11 @@ class _ProductTile extends StatelessWidget {
 // ───────────────────────── Opciones del producto ─────────────────────────
 
 class _OptionsDialog extends ConsumerStatefulWidget {
-  const _OptionsDialog({required this.product});
+  const _OptionsDialog({required this.product, this.suggestion});
   final PosProduct product;
+
+  /// Si se abrió desde el recordatorio "Ofrece" ({kind, from}).
+  final PJson? suggestion;
 
   @override
   ConsumerState<_OptionsDialog> createState() => _OptionsDialogState();
@@ -285,7 +288,7 @@ class _OptionsDialogState extends ConsumerState<_OptionsDialog> {
 
   void _add() {
     if (!widget.product.groups.every(_ok)) return setState(() => _showErrors = true);
-    ref.read(posOrderProvider.notifier).add(widget.product, _chosen, quantity: _quantity, notes: _notes.text);
+    ref.read(posOrderProvider.notifier).add(widget.product, _chosen, quantity: _quantity, notes: _notes.text, suggestion: widget.suggestion);
     Navigator.pop(context);
   }
 
@@ -568,6 +571,7 @@ class _PosOrderPanelState extends ConsumerState<PosOrderPanel> {
                 Padding(padding: const EdgeInsets.only(top: 6), child: Text(formatMoney(l.total), style: text.titleSmall)),
               ]),
             ),
+          if (order.lines.isNotEmpty && !order.offersHidden) _PosOffers(order: order, quote: q),
           if (order.lines.isNotEmpty) ...[
             Divider(height: 24, color: t.line),
             if (quote.hasError)
@@ -616,6 +620,76 @@ class _PosOrderPanelState extends ConsumerState<PosOrderPanel> {
         ),
       ),
     ]);
+  }
+}
+
+/// Recordatorio discreto para el cajero o el mesero: qué ofrecer con lo que lleva la orden.
+/// No sale en el ticket ni en la cocina.
+class _PosOffers extends ConsumerWidget {
+  const _PosOffers({required this.order, required this.quote});
+  final PosOrder order;
+  final PosQuote? quote;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = BrandTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final menu = ref.watch(posMenuProvider).value;
+    if (menu == null) return const SizedBox.shrink();
+    final result = posOffers(order, menu, quote);
+    if (result.offers.isEmpty) return const SizedBox.shrink();
+    final controller = ref.read(posOrderProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.reportSeen([
+          for (final o in result.offers) {'kind': o.kind, 'from': o.from, 'productId': o.product.id},
+        ]));
+
+    Future<void> take(PosOffer o) async {
+      final ref0 = {'kind': o.kind, 'from': o.from};
+      if (o.product.quickAdd) {
+        HapticFeedback.selectionClick();
+        controller.add(o.product, const [], suggestion: ref0);
+      } else {
+        await showDialog<void>(context: context, builder: (_) => _OptionsDialog(product: o.product, suggestion: ref0));
+      }
+    }
+
+    final combo = result.combo;
+    final pairNames = [for (final o in result.offers) if (o.kind != 'combo') o.product.name];
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: t.surface2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border(left: BorderSide(color: t.primary, width: 4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              const TextSpan(text: 'Ofrece: ', style: TextStyle(fontWeight: FontWeight.w800)),
+              TextSpan(
+                text: [
+                  if (combo != null) '${combo.slotName.isEmpty ? 'lo que falta' : combo.slotName.toLowerCase()} para el ${combo.name} (ahorra ${formatMoney(combo.saving)})',
+                  if (pairNames.isNotEmpty) pairNames.join(' · '),
+                ].join(' · '),
+                style: TextStyle(color: t.muted),
+              ),
+            ]), style: text.bodyMedium),
+          ),
+          TextButton(onPressed: controller.hideOffers, child: const Text('Ocultar')),
+        ]),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final o in result.offers)
+            ActionChip(
+              avatar: Icon(o.kind == 'combo' ? Icons.local_offer_rounded : Icons.add_rounded, size: 18),
+              label: Text('${o.product.name} ${formatMoney(o.product.price)}'),
+              onPressed: () => take(o),
+            ),
+        ]),
+      ]),
+    );
   }
 }
 
