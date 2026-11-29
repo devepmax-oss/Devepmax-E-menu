@@ -50,7 +50,8 @@ class _CarouselTabState extends ConsumerState<CarouselTab> {
     });
     try {
       await ref.read(carouselApiProvider).reorder(next);
-      await ref.refresh(carouselProvider.future);
+      ref.invalidate(carouselProvider);
+      await ref.read(carouselProvider.future);
     } catch (error) {
       if (mounted) showError(context, error);
     } finally {
