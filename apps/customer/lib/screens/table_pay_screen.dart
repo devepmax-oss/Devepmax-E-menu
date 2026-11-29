@@ -48,13 +48,48 @@ class _TableScanScreenState extends State<TableScanScreen> {
     super.dispose();
   }
 
+  void _open(String token) {
+    _done = true;
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TablePayScreen(token: token)));
+  }
+
+  /// Sin cámara (o si le mandaron el enlace por mensaje): pegar el enlace de la cuenta.
+  Future<void> _paste() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(context.tr('Pega el enlace de la cuenta', 'Paste the bill link')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(hintText: 'https://…/cuenta/…'),
+          onSubmitted: (v) => Navigator.pop(context, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('Cancelar', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text), child: Text(context.tr('Abrir', 'Open'))),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    final token = tablePayToken(value);
+    if (token == null) {
+      setState(() => _error = context.tr('Ese enlace no es de una mesa del restaurante.', 'That link is not from a restaurant table.'));
+      return;
+    }
+    _open(token);
+  }
+
   void _onDetect(BarcodeCapture capture) {
     if (_done) return;
     for (final code in capture.barcodes) {
       final token = code.rawValue == null ? null : tablePayToken(code.rawValue!);
       if (token != null) {
-        _done = true;
-        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TablePayScreen(token: token)));
+        _open(token);
         return;
       }
     }
@@ -108,7 +143,15 @@ class _TableScanScreenState extends State<TableScanScreen> {
           ),
         ),
         if (_error != null) Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: NoticeBar(_error!, tone: DmTone.warning)),
-        const SizedBox(height: 24),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          child: TextButton.icon(
+            onPressed: _paste,
+            icon: const Icon(Icons.link_rounded),
+            label: Text(context.tr('¿No funciona la cámara? Pega el enlace de la cuenta', 'Camera not working? Paste the bill link')),
+          ),
+        ),
+        const SizedBox(height: 16),
       ]),
     );
   }
