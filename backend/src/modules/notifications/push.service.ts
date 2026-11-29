@@ -41,13 +41,14 @@ export class PushService implements OnModuleInit {
 
   private client(): Messaging | null {
     if (this.messaging !== undefined) return this.messaging;
-    const path = loadEnv().firebaseServiceAccountPath;
-    if (!path) {
-      this.logger.warn('Notificaciones push desactivadas: falta FIREBASE_SERVICE_ACCOUNT_PATH en .env');
+    const { firebaseServiceAccountPath: path, firebaseServiceAccountJson: json } = loadEnv();
+    if (!path && !json) {
+      this.logger.warn('Notificaciones push desactivadas: falta FIREBASE_SERVICE_ACCOUNT_PATH (o FIREBASE_SERVICE_ACCOUNT_JSON)');
       return (this.messaging = null);
     }
     try {
-      const account = JSON.parse(readFileSync(resolve(path), 'utf8'));
+      // En el hosting el JSON va en una variable; en la PC, en un archivo de secrets/.
+      const account = JSON.parse(json ?? readFileSync(resolve(path!), 'utf8'));
       const app: App = getApps()[0] ?? initializeApp({ credential: cert(account) });
       this.messaging = getMessaging(app);
       this.logger.log(`Notificaciones push activas (Firebase: ${account.project_id})`);

@@ -35,6 +35,13 @@ export interface Env {
   receipts: ReceiptsConfig;
   /** Notificaciones push (Firebase). Sin archivo, no se envían y todo lo demás sigue igual. */
   firebaseServiceAccountPath?: string;
+  /** Lo mismo pero con el contenido del JSON en una variable (hosting sin archivos, p. ej. Railway). */
+  firebaseServiceAccountJson?: string;
+  /**
+   * Cuántos proxies hay delante del servidor (Railway = 1). Sin esto, todos los clientes parecen
+   * venir de la misma IP y los límites de intentos por IP bloquearían a todos a la vez.
+   */
+  trustProxy: number;
   /** ID de cliente OAuth de Google (web) para "Continuar con Google". Sin él, el botón no aparece. */
   googleClientId?: string;
 }
@@ -130,6 +137,8 @@ export function loadEnv(): Env {
       process.env.PUBLIC_API_URL?.trim() || `${stripTrailingSlash(process.env.PUBLIC_BASE_URL?.trim() || `http://localhost:${port}`)}/api/v1`,
     ),
     firebaseServiceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH?.trim() || undefined,
+    firebaseServiceAccountJson: process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim() || undefined,
+    trustProxy: Math.max(0, Math.min(5, Number(process.env.TRUST_PROXY) || 0)),
     receipts: {
       resendApiKey: process.env.RESEND_API_KEY?.trim() || undefined,
       emailFrom: process.env.RECEIPTS_EMAIL_FROM?.trim() || undefined,

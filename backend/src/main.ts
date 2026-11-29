@@ -19,6 +19,8 @@ async function bootstrap(): Promise<void> {
   const env = loadEnv();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
 
+  // Detrás del proxy del hosting, la IP real del cliente viene en X-Forwarded-For.
+  if (env.trustProxy > 0) app.set('trust proxy', env.trustProxy);
   app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
