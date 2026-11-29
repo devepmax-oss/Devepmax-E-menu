@@ -50,6 +50,49 @@ class RestaurantConfig {
     return null;
   }
 
+  // ---------- Conócenos (Staff → Página web y Ajustes) ----------
+
+  Json get _address => raw['address'] as Json? ?? const {};
+
+  /// "88 Broadway, Brooklyn, NY 11211" (null si no hay dirección).
+  String? get addressText {
+    final a = _address;
+    final stateZip = [a['state'], a['zipCode']].whereType<String>().where((x) => x.trim().isNotEmpty).join(' ');
+    final parts = [a['line'], a['city'], stateZip].whereType<String>().where((x) => x.trim().isNotEmpty).toList();
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
+  double? get lat => double.tryParse('${_address['lat'] ?? ''}');
+  double? get lng => double.tryParse('${_address['lng'] ?? ''}');
+
+  List<OpeningWindow> get openingHours => [for (final w in raw['openingHours'] as List? ?? const []) OpeningWindow.fromJson(w as Json)];
+
+  /// Lo que el restaurante escribió en Página web, en el idioma del cliente.
+  AboutContent about(String lang) {
+    final w = raw['website'] as Json? ?? const {};
+    String? text(String field) {
+      final base = (w[field] as String?)?.trim();
+      final value = translated(w['translations'], lang, field, base ?? '');
+      return value.trim().isEmpty ? null : value.trim();
+    }
+
+    final social = <String, String>{};
+    final links = (w['socialLinks'] ?? raw['socialLinks']) as Map? ?? const {};
+    for (final e in links.entries) {
+      if (e.value is String && (e.value as String).startsWith('https://')) social['${e.key}'] = e.value as String;
+    }
+    return AboutContent(
+      heroImageUrl: mediaUrl(w['heroImageUrl'] as String?),
+      heroTitle: text('heroTitle'),
+      aboutTitle: text('aboutTitle'),
+      aboutText: text('aboutText'),
+      quote: text('aboutQuote'),
+      quoteAuthor: text('aboutQuoteAuthor'),
+      gallery: [for (final g in w['gallery'] as List? ?? const []) if (mediaUrl('$g') case final url?) url],
+      social: social,
+    );
+  }
+
   String modeInfo(Fulfillment mode, String lang) {
     String t(String es, String en) => lang == 'en' ? en : es;
     if (mode == Fulfillment.pickup) {
@@ -59,6 +102,44 @@ class RestaurantConfig {
     final fee = deliveryFee > 0 ? t('envío ${formatMoney(deliveryFee)}', '${formatMoney(deliveryFee)} delivery') : t('envío gratis', 'free delivery');
     return t('A domicilio · $deliveryEta–${deliveryEta + 10} min · $fee', 'Delivery · $deliveryEta–${deliveryEta + 10} min · $fee');
   }
+}
+
+/// Un horario de apertura (0 = domingo). Horas "HH:mm"; si cierra después de medianoche, closesAt < opensAt.
+class OpeningWindow {
+  const OpeningWindow({required this.dayOfWeek, required this.opensAt, required this.closesAt});
+  final int dayOfWeek;
+  final String opensAt;
+  final String closesAt;
+
+  factory OpeningWindow.fromJson(Json j) => OpeningWindow(
+        dayOfWeek: (j['dayOfWeek'] as num?)?.toInt() ?? 0,
+        opensAt: j['opensAt'] as String? ?? '00:00',
+        closesAt: j['closesAt'] as String? ?? '00:00',
+      );
+}
+
+/// Contenido de Conócenos (vacío = esa sección no se muestra).
+class AboutContent {
+  const AboutContent({
+    this.heroImageUrl,
+    this.heroTitle,
+    this.aboutTitle,
+    this.aboutText,
+    this.quote,
+    this.quoteAuthor,
+    this.gallery = const [],
+    this.social = const {},
+  });
+  final String? heroImageUrl;
+  final String? heroTitle;
+  final String? aboutTitle;
+  final String? aboutText;
+  final String? quote;
+  final String? quoteAuthor;
+  final List<String> gallery;
+
+  /// instagram, facebook, tiktok, youtube, x → enlace https.
+  final Map<String, String> social;
 }
 
 class MenuOption {

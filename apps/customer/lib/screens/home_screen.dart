@@ -9,6 +9,7 @@ import '../data/cart.dart';
 import '../data/models.dart';
 import '../data/providers.dart';
 import '../ui/widgets.dart';
+import 'about_screen.dart';
 import 'cart_sheet.dart';
 import 'menu_screen.dart';
 import 'product_sheet.dart';
@@ -164,6 +165,26 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ]),
                 ),
+              // Conócenos: discreto y al final; lo principal de Inicio es pedir.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 24, 18, 0),
+                child: Column(children: [
+                  Divider(color: t.line, height: 1),
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                    leading: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: t.surface2, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.info_outline_rounded, color: t.muted),
+                    ),
+                    title: Text(context.tr('Conócenos', 'About us'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(context.tr('Historia, fotos, horario y cómo llegar', 'Story, photos, hours and directions'), style: TextStyle(color: t.muted, fontSize: 13)),
+                    trailing: Icon(Icons.chevron_right_rounded, color: t.faint),
+                    onTap: () => openAbout(context),
+                  ),
+                ]),
+              ),
             ]),
           );
         },
