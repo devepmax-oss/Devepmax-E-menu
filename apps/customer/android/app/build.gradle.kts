@@ -4,6 +4,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Avisos push: solo si esta instalación tiene su archivo de Firebase (android/app/google-services.json).
+// Sin él la app funciona igual, solo que sin notificaciones.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 android {
     namespace = "com.devepmax.emenu.devepmax_customer"
     compileSdk = flutter.compileSdkVersion

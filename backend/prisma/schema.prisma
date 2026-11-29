@@ -600,6 +600,10 @@ model Order {
   tickets              KitchenTicket[]
   deliveryAssignment   DeliveryAssignment?
   couponRedemptions    CouponRedemption[]
+  /// Teléfonos que siguen el pedido en la app ("idioma|token" de Firebase), hasta 3.
+  pushTokens           String[]            @default([])
+  /// Último paso avisado por notificación (para no repetir avisos).
+  pushStage            String?
 
   @@unique([businessDate, number])
   @@index([status])

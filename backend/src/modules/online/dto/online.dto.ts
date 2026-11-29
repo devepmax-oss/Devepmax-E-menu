@@ -74,6 +74,13 @@ export class CreateOnlineOrderDto extends OnlineQuoteDto {
   @IsOptional() @IsISO8601({ strict: true }, { message: 'Hora programada inválida' }) scheduledFor?: string;
 }
 
+/** La app del cliente pide avisos de su pedido. */
+export class OrderPushDto {
+  @IsString() @MinLength(20) @MaxLength(4096) token: string;
+  @IsOptional() @IsIn(['android', 'ios', 'web']) platform?: string;
+  @IsOptional() @IsIn(['es', 'en']) lang?: string;
+}
+
 export class SlotsQueryDto {
   @IsIn(['PICKUP', 'DELIVERY']) fulfillmentType: 'PICKUP' | 'DELIVERY';
 }

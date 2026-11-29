@@ -2,7 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Ip, Param, Post, Query } from
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/auth/decorators';
 import { CUSTOMER_TOKEN_HEADER } from '../customers/customer-auth.service';
-import { CreateOnlineOrderDto, OnlineQuoteDto, SlotsQueryDto } from './dto/online.dto';
+import { CreateOnlineOrderDto, OnlineQuoteDto, OrderPushDto, SlotsQueryDto } from './dto/online.dto';
 import { OnlineService } from './online.service';
 
 /** API pública de la web de pedidos (gopicadera.online). No requiere sesión. */
@@ -37,6 +37,13 @@ export class OnlineController {
   @Get('orders/:code')
   get(@Param('code') code: string) {
     return this.online.getPublic(code);
+  }
+
+  /** La app del cliente se suscribe a los avisos push de su pedido (hasta 3 teléfonos). */
+  @Post('orders/:code/push')
+  @HttpCode(200)
+  watch(@Param('code') code: string, @Body() dto: OrderPushDto, @Ip() ip: string) {
+    return this.online.watchOrder(code, dto, ip);
   }
 
   @Post('orders/:code/confirm-payment')

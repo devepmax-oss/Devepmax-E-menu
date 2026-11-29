@@ -8,6 +8,7 @@ import '../core/api.dart';
 import '../core/format.dart';
 import '../core/i18n.dart';
 import '../core/payments.dart';
+import '../core/push.dart';
 import '../data/cart.dart';
 import '../data/checkout.dart';
 import '../data/models.dart';
@@ -200,6 +201,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       }
 
       await ref.read(myOrdersProvider.notifier).add(placed.code, placed.number);
+      // Avisos del pedido (pide permiso la primera vez; si no hay Firebase, no pasa nada).
+      ref.read(pushProvider).watch(placed.code).ignore();
       ref.read(cartProvider.notifier).clear();
       if (!mounted) return;
       await navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => OrderDoneScreen(order: order)));

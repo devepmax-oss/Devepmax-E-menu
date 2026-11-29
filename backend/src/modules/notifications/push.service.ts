@@ -77,6 +77,32 @@ export class PushService implements OnModuleInit {
     return { ok: true };
   }
 
+  /**
+   * Envía a una lista de tokens (los teléfonos que siguen un pedido en la app del cliente).
+   * Devuelve los tokens que ya no sirven para quitarlos.
+   */
+  async sendToTokens(tokens: string[], message: PushMessage): Promise<{ sent: number; dead: string[] }> {
+    const messaging = this.client();
+    if (!messaging || tokens.length === 0) return { sent: 0, dead: [] };
+    try {
+      const result = await messaging.sendEachForMulticast({
+        tokens,
+        notification: { title: message.title, body: message.body },
+        data: { ...(message.data ?? {}), title: message.title, body: message.body },
+        android: { priority: 'high', notification: { channelId: 'pedido', tag: message.data?.tag } },
+        apns: { payload: { aps: { sound: 'default' } } },
+        webpush: { notification: { tag: message.data?.tag, renotify: true } },
+      });
+      const dead = result.responses
+        .map((r, i) => (!r.success && r.error && DEAD_TOKEN.has(r.error.code) ? tokens[i] : null))
+        .filter((t): t is string => !!t);
+      return { sent: result.successCount, dead };
+    } catch (error) {
+      this.logger.error(`No se pudo enviar la notificación: ${String(error)}`);
+      return { sent: 0, dead: [] };
+    }
+  }
+
   /** Envía a todos los dispositivos activos de un sujeto ("employee:<id>"). */
   async send(subject: string, message: PushMessage): Promise<number> {
     const messaging = this.client();

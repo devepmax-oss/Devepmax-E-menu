@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api.dart';
 import '../core/i18n.dart';
 import 'shell.dart';
+import 'track_screen.dart';
 
 /// "¡Pedido confirmado!" después de pagar (o de pedir para pagar al recoger).
 class OrderDoneScreen extends ConsumerWidget {
@@ -55,7 +56,12 @@ class OrderDoneScreen extends ConsumerWidget {
             const SizedBox(height: 28),
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-              onPressed: () => close(AppTab.orders),
+              onPressed: () {
+                final navigator = Navigator.of(context);
+                close(AppTab.orders);
+                final code = order['publicCode'] as String?;
+                if (code != null) navigator.push(MaterialPageRoute<void>(builder: (_) => TrackScreen(code: code)));
+              },
               child: Text(context.tr('Seguir mi pedido', 'Track my order')),
             ),
             const SizedBox(height: 10),

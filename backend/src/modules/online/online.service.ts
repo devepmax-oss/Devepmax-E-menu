@@ -23,6 +23,7 @@ import { SettingsService } from '../settings/settings.service';
 import { WebsiteService } from '../website/website.service';
 import { CreateOnlineOrderDto, OnlineQuoteDto } from './dto/online.dto';
 import { isOpenAt } from './opening-hours';
+import { addEntry, pushEntry } from './customer-push.rules';
 import { SCHEDULE_DAYS, isOfferedSlot, scheduleSlots } from './schedule.rules';
 
 const PUBLIC_CODE = /^[A-Z0-9]{6,12}$/;
@@ -32,6 +33,7 @@ const PUBLIC_CODE = /^[A-Z0-9]{6,12}$/;
 export class OnlineService {
   // Freno ante abuso: pedidos creados por IP en 15 minutos.
   private readonly limiter = new AttemptLimiter(30, 15 * 60_000);
+  private readonly pushLimiter = new AttemptLimiter(60, 15 * 60_000);
 
   constructor(
     private readonly prisma: PrismaService,
@@ -272,6 +274,22 @@ export class OnlineService {
       order: toPublicOrderView(order),
       payment: payment ? { clientSecret: payment.clientSecret, publishableKey: this.stripe.publishableKey } : null,
     };
+  }
+
+  /** Guarda el teléfono que quiere avisos de este pedido. */
+  async watchOrder(code: string, dto: { token: string; lang?: string }, ip: string) {
+    this.pushLimiter.assertAllowed(ip);
+    this.pushLimiter.fail(ip);
+    const order = await this.findByCode(code);
+    let entry: string;
+    try {
+      entry = pushEntry(dto.token, dto.lang);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
+    const row = await this.prisma.order.findUnique({ where: { id: order.id }, select: { pushTokens: true } });
+    await this.prisma.order.update({ where: { id: order.id }, data: { pushTokens: addEntry(row?.pushTokens ?? [], entry) } });
+    return { ok: true };
   }
 
   /** Seguimiento público por código (lo que el cliente ve en su teléfono). */

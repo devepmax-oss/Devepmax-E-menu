@@ -6,6 +6,7 @@ import '../core/api.dart';
 import '../core/format.dart';
 import '../core/i18n.dart';
 import '../data/checkout.dart';
+import 'track_screen.dart';
 
 /// Estado público de un pedido por su código.
 final publicOrderProvider = FutureProvider.autoDispose.family<Json, String>((ref, code) async {
@@ -79,14 +80,16 @@ class _OrderTile extends ConsumerWidget {
     final items = [for (final i in o?['items'] as List? ?? const []) '${(i as Json)['quantity']}× ${i['name']}'];
     final total = parseMoney((o?['totals'] as Json?)?['total']);
     final active = stage != null && !{'completed', 'cancelled'}.contains(stage);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
         color: t.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: active ? t.primary : t.line, width: active ? 2 : 1),
-      ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: active ? t.primary : t.line, width: active ? 2 : 1)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => openTracking(context, code),
+          child: Padding(
+      padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(context.tr('Pedido #$number', 'Order #$number'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
@@ -103,6 +106,9 @@ class _OrderTile extends ConsumerWidget {
         ],
         if (async.hasError) Text('${async.error}', style: TextStyle(color: t.danger, fontSize: 13)),
       ]),
+          ),
+        ),
+      ),
     );
   }
 }

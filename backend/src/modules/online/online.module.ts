@@ -8,11 +8,12 @@ import { PaymentsModule } from '../payments/payments.module';
 import { PromotionsModule } from '../promotions/promotions.module';
 import { SettingsModule } from '../settings/settings.module';
 import { OnlineController } from './online.controller';
+import { CustomerPushService } from './customer-push.service';
 import { OnlineService } from './online.service';
 
 @Module({
   imports: [CouponsModule, CustomersModule, DeliveryModule, OrdersModule, PaymentsModule, PromotionsModule, SettingsModule, WebsiteModule],
   controllers: [OnlineController],
-  providers: [OnlineService],
+  providers: [OnlineService, CustomerPushService],
 })
 export class OnlineModule {}
