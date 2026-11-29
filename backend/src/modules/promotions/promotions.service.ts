@@ -6,7 +6,8 @@ import { AuditService } from '../audit/audit.service';
 import { TRANSLATION_FIELDS, translationsInput } from '../menu/menu.helpers';
 import type { PricedLine } from '../orders/pricing.service';
 import { CreatePromotionDto, UpdatePromotionDto } from './dto/promotion.dto';
-import { Allocation, applyPromotions, EnginePromotion, PromotionType } from './promotion.engine';
+import { comboHints, type ComboHint } from './combo-hints';
+import { Allocation, applyPromotions, EngineLine, EnginePromotion, PromotionType } from './promotion.engine';
 
 const PROMOTION_INCLUDE = {
   targets: true,
@@ -241,13 +242,59 @@ export class PromotionsService {
 
   /** Aplica las promociones vigentes del canal a las líneas de una orden. */
   async applyToLines(channel: 'dine_in' | 'online', lines: PricedLine[]): Promise<Allocation[]> {
+    const engine = await this.engineFor(channel);
+    if (engine.length === 0) return [];
+    return applyPromotions(toEngineLines(lines), engine);
+  }
+
+  /**
+   * Para las cotizaciones: las promociones aplicadas, los combos ya completos y
+   * "Hazlo combo" (qué plato falta para completar un combo y cuánto ahorra).
+   */
+  async quoteWithCombos(channel: 'dine_in' | 'online', lines: PricedLine[]) {
+    const engine = await this.engineFor(channel);
+    if (engine.length === 0) return { allocations: [] as Allocation[], combosApplied: [], comboHints: [] };
+    const engineLines = toEngineLines(lines);
+    const allocations = applyPromotions(engineLines, engine);
+    const comboIds = new Set(engine.filter((p) => p.type === 'COMBO_PRICE').map((p) => p.id));
+    let hints: ComboHint[] = [];
+    if (comboIds.size > 0) {
+      const visibility = channel === 'online' ? { visibleOnline: true } : { visibleDineIn: true };
+      const products = await this.prisma.product.findMany({
+        where: { isActive: true, isAvailable: true, ...visibility, category: { isActive: true, ...visibility } },
+        select: {
+          id: true,
+          categoryId: true,
+          price: true,
+          modifierGroups: { select: { modifierGroup: { select: { isActive: true, minSelect: true } } } },
+        },
+      });
+      hints = comboHints(
+        engineLines,
+        engine,
+        products.map((p) => ({
+          productId: p.id,
+          categoryId: p.categoryId,
+          price: p.price,
+          needsOptions: p.modifierGroups.some((g) => g.modifierGroup.isActive && g.modifierGroup.minSelect > 0),
+        })),
+      );
+    }
+    return {
+      allocations,
+      combosApplied: allocations
+        .filter((a) => comboIds.has(a.promotionId))
+        .map((a) => ({ promotionId: a.promotionId, name: a.name, amount: a.amount })),
+      comboHints: hints,
+    };
+  }
+
+  private async engineFor(channel: 'dine_in' | 'online'): Promise<EnginePromotion[]> {
     const promotions = await this.prisma.promotion.findMany({
       where: this.activeWhere(channel, new Date()),
       include: { targets: true, comboSlots: { orderBy: { sortOrder: 'asc' } } },
     });
-    if (promotions.length === 0) return [];
-
-    const engine: EnginePromotion[] = promotions.map((p) => ({
+    return promotions.map((p) => ({
       id: p.id,
       name: p.name,
       type: p.type,
@@ -257,18 +304,8 @@ export class PromotionsService {
       comboPrice: p.comboPrice,
       priority: p.priority,
       targets: p.targets.map((t) => ({ productId: t.productId, categoryId: t.categoryId })),
-      slots: p.comboSlots.map((s) => ({ quantity: s.quantity, productIds: s.productIds, categoryIds: s.categoryIds })),
+      slots: p.comboSlots.map((s) => ({ name: s.name, quantity: s.quantity, productIds: s.productIds, categoryIds: s.categoryIds })),
     }));
-    return applyPromotions(
-      lines.map((line, index) => ({
-        index,
-        productId: line.productId,
-        categoryId: line.categoryId,
-        unitAmount: line.unitPrice.plus(line.modifiersTotal),
-        quantity: line.quantity,
-      })),
-      engine,
-    );
   }
 
   private activeWhere(channel: 'dine_in' | 'online', now: Date): Prisma.PromotionWhereInput {
@@ -298,4 +335,14 @@ export class PromotionsService {
     if (products !== productIds.length) throw new BadRequestException('Algún producto de la promoción no existe');
     if (categories !== categoryIds.length) throw new BadRequestException('Alguna categoría de la promoción no existe');
   }
+}
+
+function toEngineLines(lines: PricedLine[]): EngineLine[] {
+  return lines.map((line, index) => ({
+    index,
+    productId: line.productId,
+    categoryId: line.categoryId,
+    unitAmount: line.unitPrice.plus(line.modifiersTotal),
+    quantity: line.quantity,
+  }));
 }

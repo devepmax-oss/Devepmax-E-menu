@@ -419,7 +419,7 @@ export class OrdersService {
    */
   async quote(dto: QuoteOrderDto, channel: 'dine_in' | 'online' = 'dine_in') {
     const lines = await this.pricing.priceLines(this.prisma, channel, dto.items);
-    const allocations = await this.promotions.applyToLines(channel, lines);
+    const { allocations, combosApplied, comboHints } = await this.promotions.quoteWithCombos(channel, lines);
     const perLine = discountsByLine(allocations);
     const totals = computeTotals(
       lines.map((line, i) => ({ lineTotal: line.lineTotal, taxRate: line.taxRate, discount: perLine.get(i) })),
@@ -436,6 +436,8 @@ export class OrdersService {
         modifiers: line.modifiers.map((m) => ({ group: m.groupNameSnapshot, option: m.optionNameSnapshot, priceAdjustment: m.priceAdjustment })),
       })),
       promotions: allocations.map((a) => ({ promotionId: a.promotionId, name: a.name, amount: a.amount })),
+      combosApplied,
+      comboHints,
       totals,
     };
   }
@@ -603,6 +605,8 @@ export class OrdersService {
           taxRate: line.taxRate,
           notes: line.notes,
           seat: line.seat,
+          suggestionKind: line.suggestionKind ?? null,
+          suggestionFrom: line.suggestionFrom ?? null,
           modifiers: { create: line.modifiers },
         },
       });

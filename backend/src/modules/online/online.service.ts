@@ -89,7 +89,7 @@ export class OnlineService {
     const zone = dto.fulfillmentType === 'DELIVERY' ? await this.deliveryZone() : null;
 
     const lines = await this.pricing.priceLines(this.prisma, 'online', dto.items);
-    const allocations = await this.promotions.applyToLines('online', lines);
+    const { allocations, combosApplied, comboHints } = await this.promotions.quoteWithCombos('online', lines);
     const perLine = new Map<number, Prisma.Decimal>();
     for (const a of allocations) {
       for (const [line, amount] of a.perLine) perLine.set(line, (perLine.get(line) ?? new Prisma.Decimal(0)).plus(amount));
@@ -133,6 +133,8 @@ export class OnlineService {
         modifiers: l.modifiers.map((m) => ({ group: m.groupNameSnapshot, option: m.optionNameSnapshot })),
       })),
       promotions: allocations.map((a) => ({ promotionId: a.promotionId, name: a.name, amount: a.amount })),
+      combosApplied,
+      comboHints,
       coupon,
       couponError,
       totals,

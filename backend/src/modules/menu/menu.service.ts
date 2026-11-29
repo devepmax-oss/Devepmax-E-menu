@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
+import { SuggestionsService } from '../suggestions/suggestions.service';
 import { PRODUCT_ADMIN_INCLUDE } from './products.service';
 
 export type MenuChannel = 'dine_in' | 'online';
 
 @Injectable()
 export class MenuService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly suggestions: SuggestionsService,
+  ) {}
 
   /**
    * Menú para clientes (tablets, POS, web). Solo lo activo y visible en el canal.
@@ -25,6 +29,7 @@ export class MenuService {
             orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
             include: {
               taxRate: true,
+              pairings: { select: { targetProductId: true, targetCategoryId: true, sortOrder: true } },
               modifierGroups: {
                 where: { modifierGroup: { isActive: true } },
                 orderBy: { sortOrder: 'asc' },
@@ -36,6 +41,9 @@ export class MenuService {
       }),
       this.prisma.taxRate.findFirst({ where: { isDefault: true } }),
     ]);
+
+    // "Va bien con": se elige sobre lo que este canal muestra (nada oculto ni agotado).
+    const pairs = await this.suggestions.pairsFor(categories.flatMap((c) => c.products));
 
     return {
       channel,
@@ -57,6 +65,7 @@ export class MenuService {
             allergens: product.allergens,
             tags: product.tags ?? [],
             prepTimeMinutes: product.prepTimeMinutes,
+            pairs: pairs.get(product.id) ?? [],
             taxRate: (product.taxRate ?? defaultTax)?.rate ?? '0',
             modifierGroups: product.modifierGroups.map(({ modifierGroup: group }) => ({
               id: group.id,

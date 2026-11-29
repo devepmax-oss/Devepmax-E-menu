@@ -23,7 +23,7 @@ export interface EnginePromotion {
   comboPrice: Decimal.Value | null;
   priority: number;
   targets: { productId: string | null; categoryId: string | null }[];
-  slots: { quantity: number; productIds: string[]; categoryIds: string[] }[];
+  slots: { name?: string; quantity: number; productIds: string[]; categoryIds: string[] }[];
 }
 
 export interface Allocation {

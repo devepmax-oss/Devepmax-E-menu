@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Decimal } from '@prisma/client/runtime/library';
 import { PrismaService } from '../../prisma/prisma.service';
+import { cleanSuggestionRef } from '../suggestions/suggestion.rules';
 import { lineTotal, money, selectionError } from './order.rules';
 
 export interface OrderLineInput {
@@ -10,6 +11,7 @@ export interface OrderLineInput {
   optionIds?: string[];
   notes?: string;
   seat?: number;
+  suggestion?: { kind: string; from: string };
 }
 
 export interface PricedModifier {
@@ -32,6 +34,9 @@ export interface PricedLine {
   notes: string | null;
   seat: number | null;
   modifiers: PricedModifier[];
+  /** Origen si se agregó desde una sugerencia (chosen, together, popular, combo). */
+  suggestionKind?: string | null;
+  suggestionFrom?: string | null;
 }
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -90,6 +95,7 @@ export class PricingService {
       const error = selectionError(product.name, groups, chosen);
       if (error) throw new BadRequestException(error);
 
+      const ref = cleanSuggestionRef(line.suggestion);
       const modifiersTotal = money(modifiers.reduce((sum, m) => sum.plus(m.priceAdjustment), new Decimal(0)));
       const unitPrice = money(product.price);
       return {
@@ -105,6 +111,8 @@ export class PricingService {
         notes: line.notes?.trim() || null,
         seat: line.seat ?? null,
         modifiers,
+        suggestionKind: ref.kind,
+        suggestionFrom: ref.from,
       };
     });
   }

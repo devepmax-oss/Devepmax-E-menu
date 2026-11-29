@@ -4,6 +4,7 @@ import { AllowActors, RequirePermissions } from '../../common/auth/decorators';
 import { DashboardService } from './dashboard.service';
 import { KitchenInsightsService } from './kitchen-insights.service';
 import { MenuInsightsService } from './menu-insights.service';
+import { SuggestionInsightsService } from './suggestion-insights.service';
 
 @ApiTags('dashboard')
 @ApiBearerAuth()
@@ -15,6 +16,7 @@ export class DashboardController {
     private readonly dashboard: DashboardService,
     private readonly menuInsights: MenuInsightsService,
     private readonly kitchenInsights: KitchenInsightsService,
+    private readonly suggestionInsights: SuggestionInsightsService,
   ) {}
 
   /** Cómo va hoy, qué pasa ahora y las alertas. */
@@ -33,5 +35,11 @@ export class DashboardController {
   @Get('kitchen')
   kitchen(@Query('from') from?: string, @Query('to') to?: string) {
     return this.kitchenInsights.kitchen(from, to);
+  }
+
+  /** Resultado de las sugerencias y "Hazlo combo" de un período (hasta 400 días). */
+  @Get('suggestions')
+  suggestions(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.suggestionInsights.suggestions(from, to);
   }
 }

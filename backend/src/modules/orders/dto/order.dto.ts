@@ -16,6 +16,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { SuggestionRefDto } from '../../suggestions/dto/suggestions.dto';
 
 export class OrderLineDto {
   @IsString() productId: string;
@@ -25,6 +26,8 @@ export class OrderLineDto {
   @IsOptional() @IsString() @MaxLength(300) notes?: string;
   /** Asiento (para dividir la cuenta). */
   @IsOptional() @IsInt() @Min(1) @Max(50) seat?: number;
+  /** Si el cliente o el cajero lo agregó desde una sugerencia (solo para medirlas). */
+  @IsOptional() @ValidateNested() @Type(() => SuggestionRefDto) suggestion?: SuggestionRefDto;
 }
 
 export class CreateOrderDto {

@@ -40,6 +40,7 @@
     "smoke:menu": "tsx scripts/smoke-menu.ts",
     "smoke:kitchen-times": "tsx scripts/smoke-kitchen-times.ts",
     "smoke:website": "tsx scripts/smoke-website.ts",
+    "smoke:suggestions": "tsx scripts/smoke-suggestions.ts",
     "demo:orders": "tsx scripts/demo-orders.ts"
   },
   "dependencies": {

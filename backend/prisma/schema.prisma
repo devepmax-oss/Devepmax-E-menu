@@ -422,6 +422,7 @@ model Category {
   visibleDineIn Boolean   @default(true)
   visibleOnline Boolean   @default(true)
   products      Product[]
+  pairedBy      ProductPairing[]
 }
 
 model Product {
@@ -450,6 +451,37 @@ model Product {
   taxRate         TaxRate?               @relation(fields: [taxRateId], references: [id])
   modifierGroups  ProductModifierGroup[]
   recipe          RecipeLine[]
+  /// Si el restaurante eligió menos de 3 sugerencias, completar con lo que se pide junto y lo más pedido.
+  pairingsAutoFill Boolean               @default(true)
+  pairings        ProductPairing[]       @relation("PairingBase")
+  pairedBy        ProductPairing[]       @relation("PairingTarget")
+}
+
+/// "Va bien con": lo que el restaurante sugiere junto a un plato (un plato o el más pedido de una categoría).
+model ProductPairing {
+  id               String    @id @default(cuid())
+  productId        String
+  targetProductId  String?
+  targetCategoryId String?
+  sortOrder        Int       @default(0)
+  product          Product   @relation("PairingBase", fields: [productId], references: [id], onDelete: Cascade)
+  targetProduct    Product?  @relation("PairingTarget", fields: [targetProductId], references: [id], onDelete: Cascade)
+  targetCategory   Category? @relation(fields: [targetCategoryId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+/// Veces que se mostró una sugerencia, por día, canal y origen (lo agregado sale de OrderItem.suggestion*).
+model SuggestionStat {
+  id        String       @id @default(cuid())
+  day       DateTime     @db.Date
+  channel   OrderChannel
+  kind      String // chosen, together, popular, combo
+  fromId    String // plato al que se sugirió, o la promoción del combo
+  productId String
+  shown     Int          @default(0)
+
+  @@unique([day, channel, kind, fromId, productId])
 }
 
 model ModifierGroup {
@@ -599,6 +631,12 @@ model OrderItem {
   ticket         KitchenTicket?      @relation(fields: [ticketId], references: [id])
   modifiers      OrderItemModifier[]
   discounts      Discount[]
+  /// Si se agregó desde una sugerencia: chosen, together, popular o combo.
+  suggestionKind String?
+  /// Plato al que se sugirió, o la promoción del combo.
+  suggestionFrom String?
+
+  @@index([suggestionKind])
 }
 
 model OrderItemModifier {
