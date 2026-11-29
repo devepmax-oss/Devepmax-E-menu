@@ -7,6 +7,8 @@ import '../../core/widgets.dart';
 import '../table/service_actions.dart';
 import '../table/table_data.dart';
 import 'cart.dart';
+import 'menu_data.dart' show MenuData, MenuProduct, menuProvider;
+import 'product_sheet.dart';
 import '../../core/i18n.dart';
 
 /// Panel de la derecha: el pedido que están armando, o el estado de lo ya pedido.
@@ -73,13 +75,15 @@ class _Cart extends ConsumerWidget {
         ]),
       ),
       Expanded(
-        child: ListView.separated(
+        child: ListView.builder(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-          itemCount: lines.length,
-          separatorBuilder: (_, __) => Divider(color: t.line, height: 20),
+          // Las líneas del pedido y, al final, "Hazlo combo" y "Complétalo con".
+          itemCount: lines.length + 1,
           itemBuilder: (context, i) {
+            if (i == lines.length) return _Offers(quote: q, enabled: !sending);
             final l = lines[i];
             return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (i > 0) Divider(color: t.line, height: 20),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Text(l.product.name, style: text.titleMedium)),
                 Text(formatMoney(l.total), style: text.titleMedium),
@@ -132,6 +136,140 @@ class _Cart extends ConsumerWidget {
         ]),
       ),
     ]);
+  }
+}
+
+typedef _Offer = ({MenuProduct product, String kind, String from, double? saving});
+
+/// Lo que se le ofrece a la mesa con su pedido: primero lo que completa un combo (con su ahorro)
+/// y luego "Va bien con" de lo último que agregó. Nada que ya esté en el pedido ni agotado; hasta 3.
+({List<_Offer> offers, ComboHint? combo}) _offersFor(List<CartLine> lines, MenuData menu, Quote? quote) {
+  final byId = menu.byId;
+  final inCart = {for (final l in lines) l.product.id};
+  final out = <_Offer>[];
+  void add(String id, String kind, String from, double? saving) {
+    if (out.length >= 3 || inCart.contains(id) || out.any((o) => o.product.id == id)) return;
+    final p = byId[id];
+    if (p == null || !p.isAvailable) return;
+    out.add((product: p, kind: kind, from: from, saving: saving));
+  }
+
+  final combo = quote != null && quote.comboHints.isNotEmpty ? quote.comboHints.first : null;
+  if (combo != null) {
+    for (final c in combo.candidates.take(2)) {
+      add(c.productId, 'combo', combo.promotionId, c.saving);
+    }
+  }
+  for (final line in lines.reversed) {
+    for (final pair in line.product.pairs) {
+      add(pair.productId, pair.kind, line.product.id, null);
+    }
+  }
+  return (offers: out, combo: out.any((o) => o.kind == 'combo') ? combo : null);
+}
+
+class _Offers extends ConsumerWidget {
+  const _Offers({required this.quote, required this.enabled});
+  final Quote? quote;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = BrandTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final menu = ref.watch(menuProvider).value;
+    final lines = ref.watch(cartProvider);
+    if (menu == null || lines.isEmpty) return const SizedBox.shrink();
+    final result = _offersFor(lines, menu, quote);
+    if (result.offers.isEmpty) return const SizedBox.shrink();
+    final cart = ref.read(cartProvider.notifier);
+    WidgetsBinding.instance.addPostFrameCallback((_) => cart.reportSeen([
+          for (final o in result.offers) <String, dynamic>{'kind': o.kind, 'from': o.from, 'productId': o.product.id},
+        ]));
+
+    Future<void> take(_Offer o) async {
+      final suggestion = <String, dynamic>{'kind': o.kind, 'from': o.from};
+      if (o.product.quickAdd && o.product.groups.isEmpty) {
+        cart.add(o.product, const [], 1, null, suggestion: suggestion);
+        return;
+      }
+      final category = menu.categories.firstWhere((c) => c.products.any((p) => p.id == o.product.id));
+      await showProductSheet(context, o.product, menu.promotionsFor(category, o.product), suggestion: suggestion);
+    }
+
+    final combo = result.combo;
+    final pairs = [for (final o in result.offers) if (o.kind != 'combo') o];
+    final comboOffers = [for (final o in result.offers) if (o.kind == 'combo') o];
+
+    Widget tile(_Offer o) => Container(
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(color: t.surface2, borderRadius: BorderRadius.circular(16)),
+          child: Row(children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 56,
+                height: 56,
+                child: o.product.imageUrl == null
+                    ? ColoredBox(color: t.surface3)
+                    : Image.network(o.product.imageUrl!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => ColoredBox(color: t.surface3)),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(o.product.name, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(formatMoney(o.product.price), style: TextStyle(color: t.muted)),
+              ]),
+            ),
+            SizedBox(
+              width: 52,
+              height: 52,
+              child: FilledButton(
+                style: FilledButton.styleFrom(padding: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                onPressed: enabled ? () => take(o) : null,
+                child: Semantics(
+                  label: context.tr('Agregar ${o.product.name}', 'Add ${o.product.name}'),
+                  child: const Icon(Icons.add_rounded, size: 28),
+                ),
+              ),
+            ),
+          ]),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (combo != null) ...[
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: t.accent.withValues(alpha: 0.7)),
+              color: t.accentSoft,
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('Hazlo ${combo.name}', 'Make it a ${combo.name}'), style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 2),
+              Text(
+                context.tr(
+                  'Agrega ${combo.slotName.isEmpty ? 'lo que falta' : combo.slotName.toLowerCase()} y ahorras hasta ${formatMoney(combo.saving)}.',
+                  'Add ${combo.slotName.isEmpty ? 'the missing item' : combo.slotName.toLowerCase()} and save up to ${formatMoney(combo.saving)}.',
+                ),
+                style: TextStyle(color: t.muted),
+              ),
+            ]),
+          ),
+          for (final o in comboOffers) tile(o),
+          const SizedBox(height: 12),
+        ],
+        if (pairs.isNotEmpty) ...[
+          Text(context.tr('Complétalo con', 'Make it a meal'), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          for (final o in pairs) tile(o),
+        ],
+      ]),
+    );
   }
 }
 

@@ -17,6 +17,7 @@ class CartLine {
     required this.optionsTotal,
     required this.quantity,
     this.notes,
+    this.suggestion,
   });
 
   final String key;
@@ -26,6 +27,9 @@ class CartLine {
   final double optionsTotal;
   final int quantity;
   final String? notes;
+
+  /// De qué sugerencia salió ({kind, from}); solo para medirlas.
+  final Json? suggestion;
 
   double get unitPrice => product.price + optionsTotal;
   double get total => unitPrice * quantity;
@@ -38,6 +42,7 @@ class CartLine {
         optionsTotal: optionsTotal,
         quantity: q,
         notes: notes,
+        suggestion: suggestion,
       );
 
   Json toOrderLine() => {
@@ -45,6 +50,7 @@ class CartLine {
         'quantity': quantity,
         'optionIds': optionIds,
         if (notes != null && notes!.isNotEmpty) 'notes': notes,
+        if (suggestion != null) 'suggestion': suggestion,
       };
 }
 
@@ -59,7 +65,7 @@ class CartController extends Notifier<List<CartLine>> {
   int get count => state.fold(0, (sum, l) => sum + l.quantity);
 
   /// Si ya hay una línea igual (mismas opciones y nota), se suma la cantidad.
-  void add(MenuProduct product, List<MenuOption> options, int quantity, String? notes) {
+  void add(MenuProduct product, List<MenuOption> options, int quantity, String? notes, {Json? suggestion}) {
     final ids = [for (final o in options) o.id]..sort();
     final note = notes?.trim();
     final same = state.indexWhere((l) =>
@@ -79,8 +85,18 @@ class CartController extends Notifier<List<CartLine>> {
         optionsTotal: options.fold<double>(0, (sum, o) => sum + o.price),
         quantity: quantity,
         notes: note == null || note.isEmpty ? null : note,
+        suggestion: suggestion,
       ),
     ];
+  }
+
+  final _seen = <String>{};
+
+  /// Avisa qué sugerencias vio la mesa (una vez por pedido; si falla, no importa).
+  void reportSeen(List<Json> items) {
+    final fresh = [for (final i in items) if (_seen.add('${i['kind']}|${i['from']}|${i['productId']}')) i];
+    if (fresh.isEmpty) return;
+    ref.read(dioProvider).post<void>('/suggestions/seen', data: {'items': fresh}).ignore();
   }
 
   void setQuantity(String key, int quantity) {
@@ -92,17 +108,49 @@ class CartController extends Notifier<List<CartLine>> {
   }
 
   void remove(String key) => state = state.where((l) => l.key != key).toList();
-  void clear() => state = const [];
+  void clear() {
+    _seen.clear();
+    state = const [];
+  }
 }
 
 /// Totales calculados por el servidor (precios, promociones e impuestos reales).
+/// "Hazlo combo": qué falta para completar un combo y cuánto ahorra cada opción.
+class ComboHint {
+  const ComboHint({required this.promotionId, required this.name, required this.slotName, required this.saving, required this.candidates});
+  final String promotionId;
+  final String name;
+  final String slotName;
+  final double saving;
+  final List<({String productId, double saving})> candidates;
+
+  factory ComboHint.fromJson(Json j) => ComboHint(
+        promotionId: j['promotionId'] as String,
+        name: j['name'] as String? ?? 'Combo',
+        slotName: j['slotName'] as String? ?? '',
+        saving: parseMoney(j['saving']),
+        candidates: [
+          for (final c in j['candidates'] as List? ?? const [])
+            (productId: (c as Json)['productId'] as String, saving: parseMoney(c['saving'])),
+        ],
+      );
+}
+
 class Quote {
-  const Quote({required this.subtotal, required this.discountTotal, required this.taxTotal, required this.total, required this.promotions});
+  const Quote({
+    required this.subtotal,
+    required this.discountTotal,
+    required this.taxTotal,
+    required this.total,
+    required this.promotions,
+    this.comboHints = const [],
+  });
   final double subtotal;
   final double discountTotal;
   final double taxTotal;
   final double total;
   final List<({String name, double amount})> promotions;
+  final List<ComboHint> comboHints;
 
   factory Quote.fromJson(Json j) {
     final totals = j['totals'] as Json? ?? const {};
@@ -115,6 +163,7 @@ class Quote {
         for (final p in j['promotions'] as List? ?? const [])
           (name: (p as Json)['name'] as String? ?? 'Promoción', amount: parseMoney(p['amount'])),
       ],
+      comboHints: [for (final h in j['comboHints'] as List? ?? const []) ComboHint.fromJson(h as Json)],
     );
   }
 }

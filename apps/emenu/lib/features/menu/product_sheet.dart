@@ -9,13 +9,16 @@ import 'menu_data.dart';
 import '../../core/i18n.dart';
 
 /// Detalle del plato: foto grande, opciones, nota para la cocina y cantidad.
-Future<bool?> showProductSheet(BuildContext context, MenuProduct product, List<Promotion> promotions) =>
-    showDialog<bool>(context: context, builder: (_) => _ProductSheet(product: product, promotions: promotions));
+Future<bool?> showProductSheet(BuildContext context, MenuProduct product, List<Promotion> promotions, {Json? suggestion}) =>
+    showDialog<bool>(context: context, builder: (_) => _ProductSheet(product: product, promotions: promotions, suggestion: suggestion));
 
 class _ProductSheet extends ConsumerStatefulWidget {
-  const _ProductSheet({required this.product, required this.promotions});
+  const _ProductSheet({required this.product, required this.promotions, this.suggestion});
   final MenuProduct product;
   final List<Promotion> promotions;
+
+  /// Si se abrió desde una sugerencia del pedido ({kind, from}).
+  final Json? suggestion;
 
   @override
   ConsumerState<_ProductSheet> createState() => _ProductSheetState();
@@ -64,7 +67,7 @@ class _ProductSheetState extends ConsumerState<_ProductSheet> {
       setState(() => _showErrors = true);
       return;
     }
-    ref.read(cartProvider.notifier).add(widget.product, _chosen, _quantity, _notes.text);
+    ref.read(cartProvider.notifier).add(widget.product, _chosen, _quantity, _notes.text, suggestion: widget.suggestion);
     Navigator.pop(context, true);
   }
 

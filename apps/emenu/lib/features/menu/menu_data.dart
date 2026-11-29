@@ -80,6 +80,7 @@ class MenuProduct {
     required this.allergens,
     this.prepTimeMinutes,
     required this.groups,
+    this.pairs = const [],
   });
   final String id;
   final String name;
@@ -90,6 +91,12 @@ class MenuProduct {
   final List<String> allergens;
   final int? prepTimeMinutes;
   final List<ModifierGroup> groups;
+
+  /// "Va bien con": lo que el restaurante (o el historial) sugiere con este plato.
+  final List<({String productId, String kind})> pairs;
+
+  /// Se agrega con un toque: no hay que elegir nada.
+  bool get quickAdd => groups.every((g) => g.minSelect == 0);
 
   factory MenuProduct.fromJson(Json j, [String lang = 'es']) {
     final description = translated(j['translations'], lang, 'description', (j['description'] as String?)?.trim() ?? '');
@@ -103,6 +110,10 @@ class MenuProduct {
         allergens: [for (final a in j['allergens'] as List? ?? const []) '$a'],
         prepTimeMinutes: (j['prepTimeMinutes'] as num?)?.toInt(),
         groups: [for (final g in j['modifierGroups'] as List? ?? const []) ModifierGroup.fromJson(g as Json, lang)],
+        pairs: [
+          for (final p in j['pairs'] as List? ?? const [])
+            (productId: (p as Json)['productId'] as String, kind: p['kind'] as String? ?? 'chosen'),
+        ],
       );
   }
 }
@@ -169,6 +180,8 @@ class MenuData {
   const MenuData({required this.categories, required this.promotions});
   final List<MenuCategory> categories;
   final List<Promotion> promotions;
+
+  Map<String, MenuProduct> get byId => {for (final c in categories) for (final p in c.products) p.id: p};
 
   /// Promociones que aplican a un producto (por producto o por su categoría; los combos no).
   List<Promotion> promotionsFor(MenuCategory category, MenuProduct product) => [
