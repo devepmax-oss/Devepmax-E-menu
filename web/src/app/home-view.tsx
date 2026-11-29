@@ -173,10 +173,35 @@ export function HomeView({
     added();
   };
 
-  const scrollPromos = (dir: 1 | -1) => {
+  // Carrusel: avanza una tarjeta y al final vuelve al principio (también con las flechas).
+  const stepPromos = useCallback((dir: 1 | -1) => {
     const row = promoRow.current;
-    if (row) row.scrollBy({ left: dir * row.clientWidth * 0.9, behavior: 'smooth' });
+    if (!row) return;
+    const card = row.firstElementChild as HTMLElement | null;
+    const step = card ? card.getBoundingClientRect().width + 16 : row.clientWidth * 0.9;
+    const atEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 8;
+    const atStart = row.scrollLeft <= 8;
+    if (dir === 1 && atEnd) row.scrollTo({ left: 0, behavior: 'smooth' });
+    else if (dir === -1 && atStart) row.scrollTo({ left: row.scrollWidth, behavior: 'smooth' });
+    else row.scrollBy({ left: dir * step, behavior: 'smooth' });
+  }, []);
+  const [promosPaused, setPromosPaused] = useState(false);
+  const [promosTick, setPromosTick] = useState(0);
+  const scrollPromos = (dir: 1 | -1) => {
+    stepPromos(dir);
+    setPromosTick((n) => n + 1); // vuelve a contar 5 s desde que el cliente tocó la flecha
   };
+  const promoCount = promoCards.length;
+  // Pasa solo cada 5 s; se detiene con el mouse encima, con el dedo, con el teclado dentro,
+  // con la pestaña oculta o si el cliente pidió menos movimiento.
+  useEffect(() => {
+    if (promoCount < 2 || promosPaused) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) stepPromos(1);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [promoCount, promosPaused, promosTick, stepPromos]);
 
   return (
     <div className="min-h-dvh">
@@ -323,7 +348,17 @@ export function HomeView({
                 </div>
               ) : null}
             </div>
-            <div ref={promoRow} className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 sm:-mx-7 sm:px-7">
+            <div
+              ref={promoRow}
+              onMouseEnter={() => setPromosPaused(true)}
+              onMouseLeave={() => setPromosPaused(false)}
+              onTouchStart={() => setPromosPaused(true)}
+              onTouchEnd={() => setPromosPaused(false)}
+              // Solo con el teclado: un clic deja el foco en la tarjeta y no debe parar el carrusel.
+              onFocus={(e) => (e.target as HTMLElement).matches(':focus-visible') && setPromosPaused(true)}
+              onBlur={() => setPromosPaused(false)}
+              className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 sm:-mx-7 sm:px-7"
+            >
               {promoCards.map((card) => {
                 const body = (
                   <>
