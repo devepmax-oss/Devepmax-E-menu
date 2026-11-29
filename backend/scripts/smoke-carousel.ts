@@ -139,10 +139,16 @@ async function main() {
     promoId = promo.data?.id ?? '';
     check('promoción de prueba creada', promo.status === 201 && !!promoId, promo.data);
     check('la promoción trae sus datos de carrusel', promo.data?.showInCarousel === true && promo.data?.bannerOverlay === true, promo.data);
+    // Lo de prueba se compara entre sí: el restaurante puede tener otras promociones en el carrusel.
+    const before = (list: Json[], a: string, b: string) => ids(list).includes(a) && ids(list).includes(b) && ids(list).indexOf(a) < ids(list).indexOf(b);
+    await api('PUT', '/carousel/order', { items: [{ kind: 'banner', id: bannerA.id }, { kind: 'promotion', id: promoId }] }, A);
+    tablet = await slides('tablet');
+    check('orden de Staff: anuncio y luego promoción', before(tablet, bannerA.id, promoId), ids(tablet));
     await api('PUT', '/carousel/order', { items: [{ kind: 'promotion', id: promoId }, { kind: 'banner', id: bannerA.id }] }, A);
     tablet = await slides('tablet');
-    check('sale en el orden de Staff', ids(tablet).indexOf(promoId) === 0 && ids(tablet).indexOf(bannerA.id) === 1, ids(tablet));
-    check('la promoción abre la promoción', tablet[0]?.kind === 'promotion' && tablet[0]?.link?.type === 'PROMOTION', tablet[0]);
+    check('al cambiar el orden: promoción y luego anuncio', before(tablet, promoId, bannerA.id), ids(tablet));
+    const promoSlide = tablet.find((s) => s.id === promoId);
+    check('la promoción abre la promoción', promoSlide?.kind === 'promotion' && promoSlide?.link?.type === 'PROMOTION', promoSlide);
     const pImg = await upload(`/carousel/promotions/${promoId}/image`, A);
     check('imagen en la promoción', pImg.status === 200 && /\.webp$/.test(pImg.data?.imageUrl ?? ''), pImg.data);
     check('la imagen llega a la tablet', /\.webp$/.test((await slides('tablet')).find((s) => s.id === promoId)?.imageUrl ?? ''));
