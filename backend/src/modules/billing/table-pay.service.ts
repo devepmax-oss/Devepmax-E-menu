@@ -133,7 +133,7 @@ export class TablePayService implements OnModuleInit, OnModuleDestroy {
         amount: cents,
         currency: settings.currency.toLowerCase(),
         // Solo tarjeta: incluye Apple Pay y Google Pay.
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         receipt_email: dto.email || undefined,
         description: `${settings.name} · Mesa ${session.table.label}`,
         metadata: { kind: 'table_qr', billId: bill.id, tableSessionId: session.id, tipCents: String(toCents(tip)) },

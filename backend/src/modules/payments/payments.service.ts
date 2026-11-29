@@ -51,7 +51,7 @@ export class PaymentsService {
         amount,
         currency: settings.currency.toLowerCase(),
         // Solo tarjeta: incluye Apple Pay y Google Pay (decisión del usuario: sin Klarna, Link, Cash App ni Amazon Pay).
-        payment_method_types: ['card'],
+        allowed_payment_method_types: ['card'],
         receipt_email: receiptEmail || undefined,
         description: `${settings.name} · Pedido #${order.number}`,
         metadata: { orderId: order.id, billId: order.bill.id, publicCode: order.publicCode },
