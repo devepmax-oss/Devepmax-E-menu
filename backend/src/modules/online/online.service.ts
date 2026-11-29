@@ -20,6 +20,7 @@ import { CouponsService } from '../coupons/coupons.service';
 import { CustomerAuthService } from '../customers/customer-auth.service';
 import { CustomersService } from '../customers/customers.service';
 import { SettingsService } from '../settings/settings.service';
+import { WebsiteService } from '../website/website.service';
 import { CreateOnlineOrderDto, OnlineQuoteDto } from './dto/online.dto';
 import { isOpenAt } from './opening-hours';
 import { SCHEDULE_DAYS, isOfferedSlot, scheduleSlots } from './schedule.rules';
@@ -44,15 +45,24 @@ export class OnlineService {
     private readonly customerAuth: CustomerAuthService,
     private readonly customers: CustomersService,
     private readonly coupons: CouponsService,
+    private readonly website: WebsiteService,
   ) {}
 
   /** Todo lo que la web necesita para arrancar: marca, horario, canales, envío y pagos. */
   async config() {
-    const [pub, zone, settings] = await Promise.all([this.settings.getPublic(), this.deliveryZone(), this.settings.get()]);
+    const [pub, zone, settings, website] = await Promise.all([this.settings.getPublic(), this.deliveryZone(), this.settings.get(), this.website.publicContent()]);
     return {
       ...pub,
       isOpenNow: isOpenAt(pub.openingHours, pub.timezone),
       scheduling: { enabled: settings.scheduledOrdersEnabled, maxDays: SCHEDULE_DAYS },
+      website,
+      loyalty: {
+        enabled: settings.loyaltyEnabled,
+        pointsPerDollar: settings.loyaltyPointsPerDollar,
+        rewardPoints: settings.loyaltyRewardPoints,
+        rewardAmount: settings.loyaltyRewardAmount,
+        birthday: settings.loyaltyEnabled && settings.birthdayRewardEnabled,
+      },
       delivery: {
         fee: zone?.fee ?? new Prisma.Decimal(0),
         minOrder: zone?.minOrder ?? new Prisma.Decimal(0),

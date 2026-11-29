@@ -1,6 +1,7 @@
 import { CouponsModule } from '../coupons/coupons.module';
 import { CustomersModule } from '../customers/customers.module';
 import { Module } from '@nestjs/common';
+import { WebsiteModule } from '../website/website.module';
 import { DeliveryModule } from '../delivery/delivery.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -10,7 +11,7 @@ import { OnlineController } from './online.controller';
 import { OnlineService } from './online.service';
 
 @Module({
-  imports: [CouponsModule, CustomersModule, DeliveryModule, OrdersModule, PaymentsModule, PromotionsModule, SettingsModule],
+  imports: [CouponsModule, CustomersModule, DeliveryModule, OrdersModule, PaymentsModule, PromotionsModule, SettingsModule, WebsiteModule],
   controllers: [OnlineController],
   providers: [OnlineService],
 })

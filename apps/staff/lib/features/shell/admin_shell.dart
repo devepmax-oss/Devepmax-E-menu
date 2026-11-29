@@ -34,6 +34,7 @@ const _allDestinations = [
   _Destination('/attendance', 'Horarios', Icons.punch_clock_rounded, 'employees.manage'),
   _Destination('/payroll', 'Nómina', Icons.payments_rounded, 'payroll.manage'),
   _Destination('/devices', 'Dispositivos', Icons.devices_rounded, 'devices.manage'),
+  _Destination('/website', 'Página web', Icons.language_rounded, 'settings.manage'),
   _Destination('/settings', 'Ajustes', Icons.settings_rounded, 'settings.manage'),
 ];
 

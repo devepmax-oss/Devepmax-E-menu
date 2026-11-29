@@ -20,6 +20,7 @@ import '../features/inventory/screens/inventory_screen.dart';
 import '../features/timeclock/screens/attendance_screen.dart';
 import '../features/payroll/screens/payroll_screen.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
+import '../features/website/screens/website_screen.dart';
 import '../features/shell/admin_shell.dart';
 import '../features/tables/screens/tables_screen.dart';
 import '../features/tables/screens/waiter_screen.dart';
@@ -87,6 +88,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/employees', builder: (_, __) => const EmployeesScreen()),
           GoRoute(path: '/attendance', builder: (_, __) => const AttendanceScreen()),
           GoRoute(path: '/payroll', builder: (_, __) => const PayrollScreen()),
+          GoRoute(path: '/website', builder: (_, __) => const WebsiteScreen()),
           GoRoute(path: '/devices', builder: (_, __) => const DevicesScreen()),
           GoRoute(path: '/settings', builder: (_, __) => const SettingsScreen()),
         ],

@@ -30,6 +30,16 @@ model RestaurantSettings {
   lat                   Float?
   lng                   Float?
   socialLinks           Json? // { instagram, tiktok, ... }
+  // Página web: portada, historia y galería (textos en inglés en webTranslations.en)
+  heroImageUrl          String?
+  heroTitle             String?
+  heroSubtitle          String?
+  aboutTitle            String?
+  aboutText             String?
+  aboutQuote            String?
+  aboutQuoteAuthor      String?
+  webTranslations       Json?
+  galleryImages         String[]
   timezone              String   @default("America/New_York")
   currency              String   @default("USD")
   locales               String[] @default(["es", "en"])
@@ -431,6 +441,7 @@ model Product {
   visibleDineIn   Boolean                @default(true)
   visibleOnline   Boolean                @default(true)
   allergens       String[]
+  tags            String[] // vegetarian, vegan, spicy: filtros de la web
   prepTimeMinutes Int?
   createdAt       DateTime               @default(now())
   updatedAt       DateTime               @updatedAt

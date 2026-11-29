@@ -9,6 +9,7 @@ import { InventoryModule } from './modules/inventory/inventory.module';
 import { TimeclockModule } from './modules/timeclock/timeclock.module';
 import { PayrollModule } from './modules/payroll/payroll.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { WebsiteModule } from './modules/website/website.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { Module } from '@nestjs/common';
 import { HealthController } from './health/health.controller';
@@ -51,6 +52,7 @@ import { StorageModule } from './storage/storage.module';
     TimeclockModule,
     PayrollModule,
     DashboardModule,
+    WebsiteModule,
   ],
   controllers: [HealthController],
 })
