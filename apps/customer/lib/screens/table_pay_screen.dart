@@ -14,7 +14,7 @@ import '../data/checkout.dart';
 import '../data/providers.dart';
 import '../ui/widgets.dart';
 
-/// Del QR de la mesa (https://…/cuenta/<código>) saca el código para pagar.
+/// Del QR de la mesa (`https://…/cuenta/CÓDIGO`) saca el código para pagar.
 String? tablePayToken(String raw) {
   final text = raw.trim();
   final uri = Uri.tryParse(text);
