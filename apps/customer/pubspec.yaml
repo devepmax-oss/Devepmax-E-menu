@@ -1,0 +1,27 @@
+name: devepmax_customer
+description: Devepmax E-Menu — app de pedidos para los clientes del restaurante (Android y iPhone).
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  devepmax_ui:
+    path: ../packages/ui
+
+  cupertino_icons: ^1.0.8
+  dio: ^5.9.2
+  flutter_riverpod: ^3.3.1
+  intl: ^0.20.2
+  shared_preferences: ^2.5.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
