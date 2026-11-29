@@ -5,13 +5,25 @@ import '../app/config.dart';
 
 typedef Json = Map<String, dynamic>;
 
-/// Cliente HTTP de la API pública de pedidos (no requiere sesión).
+/// Token de la cuenta del cliente (si entró). Lo pone la sesión; el cliente HTTP lo agrega.
+class CustomerToken {
+  static String? value;
+}
+
+/// Cliente HTTP de la API pública de pedidos. Con sesión, agrega el encabezado de la cuenta
+/// (así los pedidos quedan en su historial y suman puntos).
 final dioProvider = Provider<Dio>((ref) {
-  return Dio(BaseOptions(
+  final dio = Dio(BaseOptions(
     baseUrl: AppConfig.apiBaseUrl,
     connectTimeout: const Duration(seconds: 10),
     receiveTimeout: const Duration(seconds: 30),
   ));
+  dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
+    final token = CustomerToken.value;
+    if (token != null && !options.headers.containsKey('x-customer-token')) options.headers['x-customer-token'] = token;
+    handler.next(options);
+  }));
+  return dio;
 });
 
 /// Error de la API con un mensaje listo para mostrar.

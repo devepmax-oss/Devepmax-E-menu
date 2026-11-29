@@ -9,6 +9,7 @@ import '../core/format.dart';
 import '../core/i18n.dart';
 import '../core/payments.dart';
 import '../core/push.dart';
+import '../data/account.dart';
 import '../data/cart.dart';
 import '../data/checkout.dart';
 import '../data/models.dart';
@@ -61,6 +62,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// Pedido ya creado que espera el pago (si el cliente cerró la hoja de pago).
   PlacedOrder? _placed;
 
+  /// Con cuenta: guardar la dirección del delivery para la próxima vez.
+  bool _saveAddress = true;
+
   @override
   void initState() {
     super.initState();
@@ -74,6 +78,19 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       _state.text = c.state;
       _zipCtl.text = c.zipCode;
       _instructions.text = c.instructions;
+      // Con cuenta, los datos salen de la cuenta.
+      final profile = ref.read(accountProvider).profile;
+      if (profile != null) {
+        if (!profile.needsName) _name.text = profile.name;
+        if (profile.phone != null) _phoneCtl.text = profile.phone!;
+        if (profile.email != null) _emailCtl.text = profile.email!;
+      }
+      // Premio elegido en Cuenta → "Usar".
+      final pending = ref.read(pendingCouponProvider);
+      if (pending != null) {
+        _coupon.text = pending;
+        _appliedCoupon = pending;
+      }
       setState(() {});
     });
   }
@@ -139,6 +156,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final notCharged = context.tr('No se hizo el cobro. Tu pedido queda guardado 30 minutos: desliza otra vez para pagar.',
         'You were not charged. Your order is saved for 30 minutes: slide again to pay.');
     final navigator = Navigator.of(context);
+    final signedIn = ref.read(accountProvider).signedIn;
     setState(() {
       _busy = true;
       _error = null;
@@ -162,6 +180,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 'zipCode': _zipCtl.text.trim(),
                 if (_instructions.text.trim().isNotEmpty) 'instructions': _instructions.text.trim(),
               },
+            if (mode == Fulfillment.delivery && signedIn && _saveAddress) 'saveAddress': true,
             if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
             if (tip > 0) 'tipAmount': tip,
             if (_appliedCoupon.isNotEmpty) 'couponCode': _appliedCoupon,
@@ -204,6 +223,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       // Avisos del pedido (pide permiso la primera vez; si no hay Firebase, no pasa nada).
       ref.read(pushProvider).watch(placed.code).ignore();
       ref.read(cartProvider.notifier).clear();
+      if (signedIn) {
+        ref.read(pendingCouponProvider.notifier).set(null);
+        ref.invalidate(historyProvider);
+        ref.invalidate(loyaltyProvider);
+        ref.read(accountProvider.notifier).refresh().ignore();
+      }
       if (!mounted) return;
       await navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => OrderDoneScreen(order: order)));
     } catch (e) {
@@ -220,6 +245,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final lang = context.lang;
     final config = ref.watch(configProvider).value;
     final cart = ref.watch(cartProvider);
+    final profile = ref.watch(accountProvider).profile;
     if (config == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     final mode = effectiveMode(cart, config);
 
@@ -294,6 +320,25 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 if (mode == Fulfillment.delivery) ...[
                   Text(context.tr('¿A dónde lo llevamos?', 'Where should we deliver?'), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
+                  if (profile != null && profile.addresses.isNotEmpty) ...[
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final a in profile.addresses)
+                        ChoiceChip(
+                          avatar: const Icon(Icons.place_outlined, size: 18),
+                          label: Text(a.label?.isNotEmpty == true ? a.label! : a.street),
+                          selected: _street.text.trim() == a.street && _zipCtl.text.trim() == a.zipCode,
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() {
+                            _street.text = a.street;
+                            _city.text = a.city;
+                            _state.text = a.state;
+                            _zipCtl.text = a.zipCode;
+                            _instructions.text = a.instructions ?? '';
+                          }),
+                        ),
+                    ]),
+                    const SizedBox(height: 12),
+                  ],
                   _field(_street, context.tr('Calle, número y apartamento', 'Street, number and apt'), delivery['street'], autofill: const [AutofillHints.streetAddressLine1]),
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(flex: 3, child: _field(_city, context.tr('Ciudad', 'City'), delivery['city'], autofill: const [AutofillHints.addressCity])),
@@ -302,6 +347,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                   ]),
                   _field(_zipCtl, context.tr('Código postal', 'ZIP code'), delivery['zip'], keyboard: TextInputType.number, autofill: const [AutofillHints.postalCode]),
                   _field(_instructions, context.tr('Instrucciones para el repartidor (opcional)', 'Notes for the driver (optional)'), null),
+                  if (profile != null && !profile.addresses.any((a) => a.street == _street.text.trim() && a.zipCode == _zipCtl.text.trim()))
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _saveAddress,
+                      onChanged: (v) => setState(() => _saveAddress = v ?? true),
+                      title: Text(context.tr('Guardar esta dirección en mi cuenta', 'Save this address to my account')),
+                    ),
                 ] else
                   NoticeBar(context.tr('Recoges en el local. Te avisamos cuando esté listo.', 'Pick up at the restaurant. We will let you know when it is ready.'), icon: Icons.storefront_rounded),
                 const SizedBox(height: 16),
