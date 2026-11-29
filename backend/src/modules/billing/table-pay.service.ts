@@ -132,12 +132,13 @@ export class TablePayService implements OnModuleInit, OnModuleDestroy {
       {
         amount: cents,
         currency: settings.currency.toLowerCase(),
-        automatic_payment_methods: { enabled: true },
+        // Solo tarjeta: incluye Apple Pay y Google Pay.
+        payment_method_types: ['card'],
         receipt_email: dto.email || undefined,
         description: `${settings.name} · Mesa ${session.table.label}`,
         metadata: { kind: 'table_qr', billId: bill.id, tableSessionId: session.id, tipCents: String(toCents(tip)) },
       },
-      `tablepay-${dto.clientRequestId}`,
+      `tablepay-${dto.clientRequestId}-card`,
     );
     const shift = await this.prisma.cashShift.findFirst({ where: { closedAt: null }, orderBy: { openedAt: 'desc' } });
     try {

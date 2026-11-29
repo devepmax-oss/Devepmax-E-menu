@@ -50,12 +50,13 @@ export class PaymentsService {
       {
         amount,
         currency: settings.currency.toLowerCase(),
-        automatic_payment_methods: { enabled: true },
+        // Solo tarjeta: incluye Apple Pay y Google Pay (decisión del usuario: sin Klarna, Link, Cash App ni Amazon Pay).
+        payment_method_types: ['card'],
         receipt_email: receiptEmail || undefined,
         description: `${settings.name} · Pedido #${order.number}`,
         metadata: { orderId: order.id, billId: order.bill.id, publicCode: order.publicCode },
       },
-      `order-${order.id}-${amount}`,
+      `order-${order.id}-${amount}-card`,
     );
     try {
       await this.prisma.payment.create({
