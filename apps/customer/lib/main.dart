@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:devepmax_ui/devepmax_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,9 +24,24 @@ class CustomerApp extends ConsumerWidget {
     return MaterialApp(
       title: config?.name ?? 'Pedidos',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _AppScrollBehavior(),
       theme: buildBrandTheme(BrandConfig.fromJson(config?.raw)),
       builder: (context, child) => LangScope(lang: lang, child: child ?? const SizedBox.shrink()),
       home: const AppShell(),
     );
   }
+}
+
+/// Las listas de lado (promociones, categorías, sugerencias) también se arrastran con el mouse
+/// (al probar en Chrome) y no solo con el dedo.
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+      };
 }

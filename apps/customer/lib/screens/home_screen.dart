@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:devepmax_ui/devepmax_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,34 +79,7 @@ class HomeScreen extends ConsumerWidget {
                 Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: NoticeBar(reason, icon: Icons.schedule_rounded, tone: DmTone.warning)),
               if (menu != null && menu.promotions.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                SizedBox(
-                  height: 132,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    itemCount: menu.promotions.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
-                    itemBuilder: (context, i) {
-                      final promo = menu.promotions[i];
-                      final first = i == 0;
-                      return Container(
-                        width: 290,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: first ? t.primary : t.surface2,
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(context.tr('PROMOCIÓN', 'DEAL'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: first ? t.onPrimary.withValues(alpha: 0.8) : t.accentText)),
-                          const Spacer(),
-                          Text(promo.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: first ? t.onPrimary : t.text, height: 1.1)),
-                          if (promo.description?.isNotEmpty == true)
-                            Text(promo.description!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: first ? t.onPrimary.withValues(alpha: 0.85) : t.muted)),
-                        ]),
-                      );
-                    },
-                  ),
-                ),
+                PromoCarousel(promotions: menu.promotions),
               ],
               if (menu != null && menu.categories.isNotEmpty) ...[
                 Padding(
@@ -166,5 +141,110 @@ class HomeScreen extends ConsumerWidget {
         },
       ),
     );
+  }
+}
+
+/// Promociones que pasan solas de derecha a izquierda cada 5 s (y con el dedo o el mouse).
+/// Al tocarlas se detienen un momento; los puntos dicen cuál se ve.
+class PromoCarousel extends StatefulWidget {
+  const PromoCarousel({super.key, required this.promotions});
+  final List<Promotion> promotions;
+
+  @override
+  State<PromoCarousel> createState() => _PromoCarouselState();
+}
+
+class _PromoCarouselState extends State<PromoCarousel> {
+  static const _every = Duration(seconds: 5);
+  final _controller = PageController(viewportFraction: 0.88);
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    _timer?.cancel();
+    if (widget.promotions.length < 2) return;
+    // Quien pide menos movimiento en el teléfono no ve el carrusel moverse solo.
+    if (WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations) return;
+    _timer = Timer.periodic(_every, (_) {
+      if (!mounted || !_controller.hasClients) return;
+      final next = (_page + 1) % widget.promotions.length;
+      _controller.animateToPage(next, duration: const Duration(milliseconds: 450), curve: Curves.easeOutCubic);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = BrandTokens.of(context);
+    final text = Theme.of(context).textTheme;
+    final promos = widget.promotions;
+    return Column(children: [
+      SizedBox(
+        height: 132,
+        child: Listener(
+          // Mientras el cliente lo mueve, no avanza solo; vuelve a avanzar después.
+          onPointerDown: (_) => _timer?.cancel(),
+          onPointerUp: (_) => _start(),
+          onPointerCancel: (_) => _start(),
+          child: PageView.builder(
+            controller: _controller,
+            padEnds: false,
+            itemCount: promos.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) {
+              final promo = promos[i];
+              final first = i == 0;
+              return Padding(
+                padding: EdgeInsets.only(left: i == 0 ? 18 : 5, right: i == promos.length - 1 ? 18 : 5),
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: first ? t.primary : t.surface2, borderRadius: BorderRadius.circular(22)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(context.tr('PROMOCIÓN', 'DEAL'),
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: first ? t.onPrimary.withValues(alpha: 0.8) : t.accentText)),
+                    const Spacer(),
+                    Text(promo.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: first ? t.onPrimary : t.text, height: 1.1)),
+                    if (promo.description?.isNotEmpty == true)
+                      Text(promo.description!,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: first ? t.onPrimary.withValues(alpha: 0.85) : t.muted)),
+                  ]),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+      if (promos.length > 1) ...[
+        const SizedBox(height: 10),
+        Semantics(
+          label: context.tr('Promoción ${_page + 1} de ${promos.length}', 'Deal ${_page + 1} of ${promos.length}'),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < promos.length; i++)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: i == _page ? 18 : 7,
+                height: 7,
+                decoration: BoxDecoration(color: i == _page ? t.primary : t.lineStrong, borderRadius: BorderRadius.circular(4)),
+              ),
+          ]),
+        ),
+      ],
+    ]);
   }
 }
