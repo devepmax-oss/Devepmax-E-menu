@@ -1,13 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { CouponsService } from './coupons.service';
 import { ApplyCouponDto, CouponDto } from './dto/coupons.dto';
 
 @ApiTags('cupones')
 @ApiBearerAuth()
 @AllowActors('employee')
+@RequiresModule('coupons')
 @Controller()
 export class CouponsController {
   constructor(private readonly coupons: CouponsService) {}

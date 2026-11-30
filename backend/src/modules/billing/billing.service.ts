@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import {
   BadRequestException,
   ConflictException,
@@ -262,7 +263,8 @@ export class BillingService {
         const shift = await tx.cashShift.findFirst({ where: { closedAt: null }, orderBy: { openedAt: 'desc' } });
         let tendered: Prisma.Decimal | null = null;
         if (dto.method === 'CASH') {
-          if (!shift) throw new ConflictException('Abre la caja para cobrar en efectivo');
+          // Sin el módulo de Caja no hay turnos: el efectivo se anota sin turno.
+          if (!shift && isModuleEnabled('pos')) throw new ConflictException('Abre la caja para cobrar en efectivo');
           tendered = D(dto.cashTendered ?? charged.toNumber()).toDecimalPlaces(2);
           if (tendered.lt(charged)) throw new BadRequestException('El efectivo recibido no alcanza');
           change = tendered.minus(charged);
@@ -416,8 +418,8 @@ export class BillingService {
     let shiftId: string | null = null;
     if (payment.method === 'CASH') {
       const shift = await this.prisma.cashShift.findFirst({ where: { closedAt: null }, orderBy: { openedAt: 'desc' } });
-      if (!shift) throw new ConflictException('Abre la caja para devolver efectivo');
-      shiftId = shift.id;
+      if (!shift && isModuleEnabled('pos')) throw new ConflictException('Abre la caja para devolver efectivo');
+      shiftId = shift?.id ?? null;
     }
 
     let stripeRefundId: string | null = null;

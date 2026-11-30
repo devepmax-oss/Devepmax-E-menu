@@ -2,7 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Param, Pos
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { BillingService } from './billing.service';
 import { CashService } from './cash.service';
 import { ReceiptsService } from './receipts.service';
@@ -82,6 +82,7 @@ export class BillingController {
 
   /** Cobro con el lector: manda el monto; el cliente paga en el lector. */
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('bills/:id/terminal')
   charge(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: TerminalChargeDto) {
     return this.terminal.charge(actor, id, dto);
@@ -89,18 +90,21 @@ export class BillingController {
 
   /** Tap to Pay: crea el cobro para que este aparato lo cobre con su NFC. */
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('bills/:id/tap-to-pay')
   tapToPay(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: TapToPayDto) {
     return this.terminal.tapToPay(actor, id, dto);
   }
 
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Get('terminal/:paymentId')
   terminalStatus(@CurrentActor() actor: EmployeeActor, @Param('paymentId') paymentId: string) {
     return this.terminal.status(actor, paymentId);
   }
 
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('terminal/:paymentId/cancel')
   @HttpCode(200)
   cancelTerminal(@CurrentActor() actor: EmployeeActor, @Param('paymentId') paymentId: string) {
@@ -109,6 +113,7 @@ export class BillingController {
 
   /** Modo prueba: simula la tarjeta en el lector de prueba. */
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('terminal/:paymentId/simulate')
   @HttpCode(200)
   simulate(@Param('paymentId') paymentId: string, @Body() dto: SimulateTapDto) {
@@ -142,24 +147,28 @@ export class BillingController {
 
   /** Descuento manual: permiso bills.discount, o PIN de un gerente. */
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('bills/:id/discounts')
   discount(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: DiscountDto) {
     return this.billing.addDiscount(actor, id, dto);
   }
 
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Delete('discounts/:id')
   removeDiscount(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: RemoveDiscountDto) {
     return this.billing.removeDiscount(actor, id, dto?.managerPin);
   }
 
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('bills/:id/split')
   split(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: SplitDto) {
     return this.billing.split(actor, id, dto.itemIds);
   }
 
   @RequirePermissions('payments.take')
+  @RequiresModule('pos')
   @Post('bills/:id/merge')
   @HttpCode(200)
   merge(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: MergeDto) {
@@ -170,6 +179,7 @@ export class BillingController {
 @ApiTags('cash')
 @ApiBearerAuth()
 @AllowActors('employee')
+@RequiresModule('pos')
 @Controller('cash')
 export class CashController {
   constructor(private readonly cash: CashService) {}
@@ -209,6 +219,7 @@ export class CashController {
 @ApiTags('terminal')
 @ApiBearerAuth()
 @AllowActors('employee')
+@RequiresModule('pos')
 @Controller('terminal')
 export class TerminalController {
   constructor(private readonly terminal: TerminalService) {}
@@ -252,6 +263,7 @@ export class TerminalController {
  */
 @ApiTags('table-pay')
 @Public()
+@RequiresModule('tablePay')
 @Controller('pay')
 export class TablePayController {
   constructor(private readonly tablePay: TablePayService) {}

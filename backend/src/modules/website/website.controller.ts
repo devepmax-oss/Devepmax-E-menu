@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Patch, Po
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { MAX_IMAGE_BYTES } from '../../storage/image.service';
 import { RemovePhotoDto, UpdateWebsiteDto } from './website.dto';
 import { WebsiteService } from './website.service';
@@ -22,6 +22,7 @@ export class WebsiteController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Get()
@@ -30,6 +31,7 @@ export class WebsiteController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Patch()
@@ -40,6 +42,7 @@ export class WebsiteController {
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Post('hero')
@@ -51,6 +54,7 @@ export class WebsiteController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Delete('hero')
@@ -61,6 +65,7 @@ export class WebsiteController {
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
   @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Post('gallery')
@@ -72,6 +77,7 @@ export class WebsiteController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Post('gallery/remove')
@@ -82,6 +88,7 @@ export class WebsiteController {
 
   /** Ubica en el mapa la dirección de Ajustes. */
   @ApiBearerAuth()
+  @RequiresModule('website')
   @AllowActors('employee')
   @RequirePermissions('settings.manage')
   @Post('locate')

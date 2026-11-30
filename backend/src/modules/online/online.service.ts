@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import {
   BadRequestException,
   Injectable,
@@ -136,7 +137,8 @@ export class OnlineService {
       })),
       promotions: allocations.map((a) => ({ promotionId: a.promotionId, name: a.name, amount: a.amount })),
       combosApplied,
-      comboHints,
+      // "Hazlo combo" es parte de las sugerencias.
+      comboHints: isModuleEnabled('suggestions') ? comboHints : [],
       coupon,
       couponError,
       totals,

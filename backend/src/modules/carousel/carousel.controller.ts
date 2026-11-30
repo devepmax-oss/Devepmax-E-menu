@@ -1,8 +1,9 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { MAX_IMAGE_BYTES } from '../../storage/image.service';
 import { BannerDto, CarouselOrderDto, PromotionBannerDto, PublicCarouselQueryDto } from './carousel.dto';
 import { CarouselService } from './carousel.service';
@@ -19,10 +20,13 @@ export class CarouselController {
   @Public()
   @Get('public')
   publicCarousel(@Query() query: PublicCarouselQueryDto) {
+    // Sin el módulo, lista vacía: la app y la web muestran sus promociones como antes.
+    if (!isModuleEnabled('carousel')) return { slides: [] };
     return this.carousel.publicCarousel(query.surface ?? 'web');
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Get()
@@ -31,6 +35,7 @@ export class CarouselController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Put('order')
@@ -41,6 +46,7 @@ export class CarouselController {
   // ---------- Anuncios ----------
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Post('banners')
@@ -49,6 +55,7 @@ export class CarouselController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Patch('banners/:id')
@@ -57,6 +64,7 @@ export class CarouselController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Delete('banners/:id')
@@ -67,6 +75,7 @@ export class CarouselController {
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody)
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Post('banners/:id/image')
@@ -78,6 +87,7 @@ export class CarouselController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Delete('banners/:id/image')
@@ -88,6 +98,7 @@ export class CarouselController {
   // ---------- Promociones ----------
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Get('promotions/:id')
@@ -96,6 +107,7 @@ export class CarouselController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Patch('promotions/:id')
@@ -106,6 +118,7 @@ export class CarouselController {
   @ApiBearerAuth()
   @ApiConsumes('multipart/form-data')
   @ApiBody(fileBody)
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Post('promotions/:id/image')
@@ -117,6 +130,7 @@ export class CarouselController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('carousel')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Delete('promotions/:id/image')

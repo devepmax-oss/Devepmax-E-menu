@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../menu/widgets/common.dart';
 import '../../reports/screens/reports_screen.dart';
@@ -51,21 +52,29 @@ const panelTabs = ['hoy', 'ventas', 'menu', 'promociones', 'cocina'];
 /// Panel del dueño: Hoy (alertas y lo que pasa ahora), Ventas (los reportes por período),
 /// Menú (qué platos venden y cuánto dejan), Promociones (cuánto cuestan los descuentos) y
 /// Cocina (cuánto tarda cada ticket).
-class DashboardScreen extends StatefulWidget {
+/// Sin el módulo "Panel del dueño" solo queda Ventas (los reportes son del núcleo).
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key, this.initialTab});
   final String? initialTab;
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   // Menú, Promociones y Cocina comparten el período.
   MenuPeriod _menuPeriod = MenuPeriod.presets()[1];
 
   @override
   Widget build(BuildContext context) {
     final t = BrandTokens.of(context);
+    if (!ref.watch(modulesProvider).has('analytics')) {
+      return Scaffold(
+        backgroundColor: t.bg,
+        appBar: AppBar(title: const Text('Reportes')),
+        body: const ReportsScreen(embedded: true),
+      );
+    }
     final initial = panelTabs.indexOf(widget.initialTab ?? 'hoy');
     return DefaultTabController(
       length: panelTabs.length,

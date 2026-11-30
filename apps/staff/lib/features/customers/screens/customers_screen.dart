@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../menu/widgets/common.dart';
 import '../data/customers_api.dart';
@@ -298,6 +299,7 @@ class _CustomerDetailDialogState extends ConsumerState<CustomerDetailDialog> {
                   stat('Promedio', d.summary.visits == 0 ? '—' : formatMoney(d.summary.spent / d.summary.visits)),
                 ]),
                 const SizedBox(height: 16),
+                if (ref.watch(modulesProvider).has('loyalty'))
                 _LoyaltySection(customerId: d.summary.id, detail: d, onChanged: () => ref.invalidate(customerDetailProvider(widget.id))),
                 const SizedBox(height: 20),
                 Text('Notas del personal', style: text.titleMedium),

@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, ServiceRequestType } from '@prisma/client';
 import { DeviceActor, EmployeeActor } from '../../common/auth/actor';
@@ -116,6 +117,7 @@ export class EmenuService {
   private payUrl(sessionId: string): string | null {
     const env = loadEnv();
     if (!env.stripe.secretKey || !env.stripe.publishableKey) return null;
+    if (!isModuleEnabled('tablePay')) return null;
     return `${env.webUrl}/cuenta/${signTablePay(sessionId, env.jwtAccessSecret)}`;
   }
 

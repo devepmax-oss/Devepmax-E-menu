@@ -1,13 +1,14 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { AssignDriverDto, DeliveryZoneDto, DriverLocationDto, UpdateDriverMeDto } from './dto/delivery.dto';
 import { DeliveryService } from './delivery.service';
 
 @ApiTags('delivery')
 @ApiBearerAuth()
 @AllowActors('employee')
+@RequiresModule('delivery')
 @Controller('delivery')
 export class DeliveryController {
   constructor(private readonly delivery: DeliveryService) {}

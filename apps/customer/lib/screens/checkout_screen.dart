@@ -378,6 +378,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       onSelected: (_) => setState(() => _tip = i),
                     ),
                 ]),
+                if (config.has('coupons')) ...[
                 const SizedBox(height: 18),
                 Text(context.tr('¿Tienes un cupón?', 'Have a coupon?'), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
@@ -402,6 +403,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ]),
                 if (_appliedCoupon.isNotEmpty && quote?.couponError != null)
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text(quote!.couponError!, style: TextStyle(color: t.danger))),
+                ],
                 const SizedBox(height: 18),
                 Text(context.tr('Forma de pago', 'Payment method'), style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),

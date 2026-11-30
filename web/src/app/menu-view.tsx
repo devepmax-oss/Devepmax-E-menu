@@ -15,6 +15,7 @@ import { pick, type Lang } from '@/lib/i18n';
 import { promoBadge, promotionsByProduct } from '@/lib/promos';
 import { cartOffers, dismissSuggestions, reportSeen, useSuggestionsDismissed } from '@/lib/suggest';
 import type { FulfillmentType, MenuProduct, OnlineConfig, PublicMenu, PublicPromotion, Quote, SuggestionRef } from '@/lib/types';
+import { hasModule } from '@/lib/types';
 import { useQuote } from '@/lib/use-quote';
 import { CartLines } from './cart-panel';
 import { ProductSheet } from './product-sheet';
@@ -207,7 +208,7 @@ export function MenuView({ config, menu, promotions, popularIds = [] }: { config
           </label>
           <div className="ml-auto flex items-center gap-2">
             <LanguageSwitch offered={config.locales} />
-            <AccountButton />
+            {hasModule(config, 'customers') ? <AccountButton /> : null}
             <button
               key={bump}
               type="button"

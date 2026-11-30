@@ -1,6 +1,7 @@
 import { ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Device, Employee, Role } from '@prisma/client';
+import { Device, DeviceType, Employee, Role } from '@prisma/client';
+import { assertModules, missingDeviceModule } from '../../common/modules';
 import { AttemptLimiter } from '../../common/attempt-limiter';
 import { Actor, DeviceActor, EmployeeActor } from '../../common/auth/actor';
 import { generateToken, hashPin, sha256, verifyPassword } from '../../common/crypto';
@@ -28,6 +29,12 @@ export function toEmployeeProfile(employee: EmployeeWithRole) {
     role: { id: employee.role.id, name: employee.role.name },
     permissions: employee.role.permissions,
   };
+}
+
+/** Un aparato de un módulo apagado no se vincula ni entra (403 `module_disabled`). */
+function assertDeviceModule(type: DeviceType): void {
+  const missing = missingDeviceModule(type);
+  if (missing) assertModules([missing]);
 }
 
 export function toDeviceProfile(device: Device) {
@@ -195,6 +202,7 @@ export class AuthService {
       this.pairLimiter.fail(ip);
       throw new UnauthorizedException('Código inválido o vencido');
     }
+    assertDeviceModule(device.type);
 
     const deviceToken = DEVICE_TOKEN_PREFIX + generateToken();
     const updated = await this.prisma.device.update({
@@ -237,6 +245,7 @@ export class AuthService {
       // Ingreso por PIN: deja de valer si el dispositivo fue revocado.
       const device = await this.prisma.device.findUnique({ where: { id: payload.did } });
       if (!device?.isActive || !device.tokenHash) throw new UnauthorizedException('Dispositivo revocado');
+      assertDeviceModule(device.type);
     }
 
     const actor: EmployeeActor = {
@@ -254,6 +263,7 @@ export class AuthService {
   private async resolveDevice(token: string): Promise<DeviceActor> {
     const device = await this.prisma.device.findUnique({ where: { tokenHash: sha256(token) } });
     if (!device?.isActive) throw new UnauthorizedException('Dispositivo no autorizado');
+    assertDeviceModule(device.type);
 
     const now = Date.now();
     if (!device.lastSeenAt || now - device.lastSeenAt.getTime() > LAST_SEEN_INTERVAL_MS) {

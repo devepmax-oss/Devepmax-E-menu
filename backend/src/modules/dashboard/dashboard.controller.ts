@@ -1,6 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AllowActors, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { DashboardService } from './dashboard.service';
 import { KitchenInsightsService } from './kitchen-insights.service';
 import { MenuInsightsService } from './menu-insights.service';
@@ -10,6 +10,7 @@ import { SuggestionInsightsService } from './suggestion-insights.service';
 @ApiBearerAuth()
 @AllowActors('employee')
 @RequirePermissions('reports.view')
+@RequiresModule('analytics')
 @Controller('dashboard')
 export class DashboardController {
   constructor(

@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { PayrollQueryDto, PayrollSettingsDto, PerformanceQueryDto, SetRateDto } from './dto/payroll.dto';
 import { PayrollService } from './payroll.service';
 
@@ -10,6 +10,7 @@ import { PayrollService } from './payroll.service';
 @ApiBearerAuth()
 @AllowActors('employee')
 @RequirePermissions('payroll.manage')
+@RequiresModule('payroll')
 @Controller()
 export class PayrollController {
   constructor(private readonly payroll: PayrollService) {}

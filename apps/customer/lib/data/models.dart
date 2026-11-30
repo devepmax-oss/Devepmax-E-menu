@@ -32,7 +32,14 @@ class RestaurantConfig {
   double get deliveryMin => parseMoney(_delivery['minOrder']);
   int get deliveryEta => (_delivery['etaMinutes'] as num?)?.toInt() ?? 40;
 
-  List<Fulfillment> get modes => [if (pickup) Fulfillment.pickup, if (delivery) Fulfillment.delivery];
+  /// Si el plan del restaurante trae este módulo (online, customers, coupons, tablePay…).
+  /// Un servidor anterior a los módulos no manda la lista: todo activo.
+  bool has(String key) {
+    final list = raw['modules'];
+    return list is! List || list.contains(key);
+  }
+
+  List<Fulfillment> get modes => [if (has('online') && pickup) Fulfillment.pickup, if (has('online') && delivery) Fulfillment.delivery];
 
   /// Se puede pedir ahora (o programar si está cerrado).
   bool get canOrder => !paused && modes.isNotEmpty && (isOpenNow || canSchedule);

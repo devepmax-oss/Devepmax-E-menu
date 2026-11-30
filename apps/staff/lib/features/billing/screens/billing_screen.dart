@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/modules.dart';
 import '../../../core/realtime/realtime.dart';
 import '../../../core/ui/feedback.dart';
 import '../../customers/data/customers_api.dart';
@@ -171,6 +172,8 @@ class _ShiftButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Sin el módulo de Caja no hay turnos: el efectivo se anota sin abrir caja.
+    if (!ref.watch(modulesProvider).has('pos')) return const SizedBox.shrink();
     final shift = ref.watch(cashShiftProvider);
     final canOpen = ref.watch(authControllerProvider).value?.employee.can('cash.shift') ?? false;
     final s = shift.value;
@@ -314,6 +317,7 @@ class _BillPanelState extends ConsumerState<BillPanel> {
     final t = BrandTokens.of(context);
     final text = Theme.of(context).textTheme;
     final async = ref.watch(billProvider(widget.billId));
+    final mods = ref.watch(modulesProvider);
     final bill = async.value;
     if (bill == null) {
       return async.hasError
@@ -349,6 +353,7 @@ class _BillPanelState extends ConsumerState<BillPanel> {
             for (final o in bill.orders.where((o) => o.status != 'CANCELLED')) DmPill('Orden #${o.number}'),
             if (bill.guestCount != null) DmPill('${bill.guestCount} clientes', icon: Icons.people_alt_rounded),
             if (bill.billRequested) const DmPill('Pidió la cuenta', tone: DmTone.accent),
+            if (mods.has('customers'))
             ActionChip(
               avatar: Icon(bill.customerName == null ? Icons.person_add_alt_rounded : Icons.person_rounded, size: 18),
               label: Text(bill.customerName ?? 'Cliente'),
@@ -553,6 +558,7 @@ class _BillPanelState extends ConsumerState<BillPanel> {
                       icon: const Icon(Icons.receipt_rounded),
                       label: const Text('Recibo'),
                     ),
+                  if (mods.has('pos'))
                   OutlinedButton.icon(
                     onPressed: _busy
                         ? null
@@ -566,7 +572,7 @@ class _BillPanelState extends ConsumerState<BillPanel> {
                     icon: const Icon(Icons.local_offer_rounded),
                     label: const Text('Descuento'),
                   ),
-                  if (bill.couponCode == null)
+                  if (bill.couponCode == null && mods.has('coupons'))
                     OutlinedButton.icon(
                       onPressed: _busy
                           ? null
@@ -577,13 +583,13 @@ class _BillPanelState extends ConsumerState<BillPanel> {
                       icon: const Icon(Icons.confirmation_number_rounded),
                       label: const Text('Cupón'),
                     ),
-                  if (bill.tableId != null && !bill.hasPayments && bill.items.length > 1)
+                  if (mods.has('pos') && bill.tableId != null && !bill.hasPayments && bill.items.length > 1)
                     OutlinedButton.icon(
                       onPressed: _busy ? null : () => setState(() => _splitting = true),
                       icon: const Icon(Icons.call_split_rounded),
                       label: const Text('Dividir'),
                     ),
-                  if (siblings.length > 1 && !bill.hasPayments)
+                  if (mods.has('pos') && siblings.length > 1 && !bill.hasPayments)
                     OutlinedButton.icon(
                       onPressed: _busy
                           ? null

@@ -18,6 +18,8 @@ class ApiException implements Exception {
       if (data is Map) {
         final raw = data['message'];
         message = raw is List ? raw.join('\n') : raw?.toString();
+        // Módulo apagado en el plan del restaurante: el servidor ya manda el texto para mostrar.
+        if (data['code'] == 'module_disabled') message ??= 'Esta función no está activa en tu plan';
       }
       if (error.type == DioExceptionType.connectionError ||
           error.type == DioExceptionType.connectionTimeout) {

@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import {
   BadRequestException,
   ConflictException,
@@ -231,6 +232,9 @@ export class OrdersService {
     if (fulfillmentType === 'DINE_IN' && !settings.acceptsDineIn) {
       throw new BadRequestException('Los pedidos en mesa están desactivados');
     }
+    if (tableId && !isModuleEnabled('tables')) {
+      throw new BadRequestException('Las mesas no están activas en el plan de este restaurante');
+    }
     const status: OrderStatus = channel === 'TABLET' && settings.requireWaiterApproval ? 'PENDING_APPROVAL' : 'PLACED';
 
     return this.createOrder(
@@ -437,7 +441,8 @@ export class OrdersService {
       })),
       promotions: allocations.map((a) => ({ promotionId: a.promotionId, name: a.name, amount: a.amount })),
       combosApplied,
-      comboHints,
+      // "Hazlo combo" es parte de las sugerencias.
+      comboHints: isModuleEnabled('suggestions') ? comboHints : [],
       totals,
     };
   }

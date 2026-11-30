@@ -46,6 +46,13 @@ export interface OnlineConfig {
   payments: { card: boolean; payAtPickup: boolean; publishableKey: string | null };
   /** Contenido de la página de inicio (Staff → Página web). */
   website?: WebsiteContent;
+  /** Módulos activos en el plan del restaurante (sin la lista = todos). */
+  modules?: string[];
+}
+
+/** Si el plan del restaurante trae este módulo (online, customers, coupons, delivery…). */
+export function hasModule(config: Pick<OnlineConfig, 'modules'>, key: string): boolean {
+  return !config.modules || config.modules.includes(key);
 }
 
 export interface WebsiteTexts {

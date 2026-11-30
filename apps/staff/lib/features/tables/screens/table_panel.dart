@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/auth/auth_controller.dart';
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../billing/screens/receipt_dialog.dart' show ChecksDialog;
 import '../../customers/data/customers_api.dart';
@@ -225,7 +226,7 @@ class _TablePanelState extends ConsumerState<_TablePanel> {
           icon: const Icon(Icons.people_alt_rounded),
           label: const Text('Clientes'),
         ),
-        if (s.total > 0 || s.customerName != null)
+        if ((s.total > 0 || s.customerName != null) && ref.watch(modulesProvider).has('customers'))
           OutlinedButton.icon(
             onPressed: _busy
                 ? null

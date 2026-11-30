@@ -4,7 +4,9 @@ import { EmployeeActor } from '../../common/auth/actor';
 import { PrismaService } from '../../prisma/prisma.service';
 import { ImageService } from '../../storage/image.service';
 import { AuditService } from '../audit/audit.service';
+import { modulesView } from '../../common/modules';
 import { ReplaceOpeningHoursDto, UpdateSettingsDto } from './dto/settings.dto';
+import { dropDisabledModuleFields, withModuleLimits } from './module-limits';
 
 const SETTINGS_ID = 1;
 const DEFAULT_NAME = 'Mi Restaurante';
@@ -26,7 +28,12 @@ export class SettingsService {
     private readonly images: ImageService,
   ) {}
 
+  /** Ajustes ya ajustados a los módulos activos (lo de un módulo apagado se lee como apagado). */
   async get(): Promise<RestaurantSettings> {
+    return withModuleLimits(await this.getStored());
+  }
+
+  private async getStored(): Promise<RestaurantSettings> {
     return (
       (await this.prisma.restaurantSettings.findUnique({ where: { id: SETTINGS_ID } })) ??
       this.prisma.restaurantSettings.create({ data: { id: SETTINGS_ID, name: DEFAULT_NAME } })
@@ -79,6 +86,8 @@ export class SettingsService {
         birthdayAmount: settings.birthdayRewardAmount,
       },
       openingHours: hours.map(({ dayOfWeek, opensAt, closesAt }) => ({ dayOfWeek, opensAt, closesAt })),
+      /** Módulos activos en esta instalación: las apps esconden lo demás. */
+      modules: modulesView().enabled,
     };
   }
 
@@ -86,16 +95,17 @@ export class SettingsService {
     if (dto.timezone && !isValidTimezone(dto.timezone)) {
       throw new BadRequestException('Zona horaria inválida');
     }
-    const data = { ...dto, currency: dto.currency?.toUpperCase() };
+    const allowed = dropDisabledModuleFields(dto);
+    const data = { ...allowed, currency: allowed.currency?.toUpperCase() };
     const settings = await this.prisma.restaurantSettings.upsert({
       where: { id: SETTINGS_ID },
       update: data,
       create: { ...data, id: SETTINGS_ID, name: dto.name ?? DEFAULT_NAME },
     });
     await this.audit.log(actor, 'settings.update', 'settings', String(SETTINGS_ID), {
-      fields: Object.keys(dto),
+      fields: Object.keys(allowed),
     });
-    return settings;
+    return withModuleLimits(settings);
   }
 
   async replaceOpeningHours(actor: EmployeeActor, dto: ReplaceOpeningHoursDto) {

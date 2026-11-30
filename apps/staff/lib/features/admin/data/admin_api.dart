@@ -101,6 +101,7 @@ class AdminApi {
   // Ajustes
   Future<Json> settings() => _call(() async => (await _dio.get<Json>('/settings')).data!);
   Future<Json> publicSettings() => _call(() async => (await _dio.get<Json>('/settings/public')).data!);
+  Future<Json> modules() => _call(() async => (await _dio.get<Json>('/modules')).data!);
   Future<void> updateSettings(Json data) => _call(() => _dio.patch('/settings', data: data));
   Future<void> replaceOpeningHours(List<OpeningHour> hours) =>
       _call(() => _dio.put('/settings/opening-hours', data: {'hours': hours.map((h) => h.toJson()).toList()}));

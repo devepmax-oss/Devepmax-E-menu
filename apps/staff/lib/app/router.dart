@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/auth/auth_controller.dart';
+import '../core/modules.dart';
+import '../features/admin/data/admin_api.dart';
 import '../features/admin/screens/devices_screen.dart';
 import '../features/billing/screens/billing_screen.dart';
 import '../features/admin/screens/employees_screen.dart';
@@ -28,6 +30,8 @@ import '../features/tables/screens/waiter_screen.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final authChanges = ValueNotifier<int>(0);
   ref.listen(authControllerProvider, (_, __) => authChanges.value++);
+  // Cuando llegan los módulos del plan, se revisa otra vez la ruta actual.
+  ref.listen(publicSettingsProvider, (_, __) => authChanges.value++);
   ref.onDispose(authChanges.dispose);
 
   return GoRouter(
@@ -42,12 +46,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!loggedIn) return location == '/login' ? null : '/login';
       // Meseros (atienden mesas pero no cobran) entran a sus mesas; quien atiende órdenes, al
       // tablero; el resto, al menú.
+      final modules = ref.read(modulesProvider);
       if (location == '/login' || location == '/splash') {
         final employee = auth.value!.employee;
-        if (employee.can('tables.operate') && !employee.can('payments.take')) return '/waiter';
+        if (employee.can('tables.operate') && !employee.can('payments.take') && modules.has('waiter')) return '/waiter';
         if (employee.can('orders.create')) return '/orders';
-        return employee.can('tables.operate') ? '/tables' : '/menu';
+        return employee.can('tables.operate') && modules.has('tables') ? '/tables' : '/menu';
       }
+      // Sección apagada en el plan del restaurante: a Órdenes.
+      if (!destinationAllowed(location, modules)) return '/orders';
       return null;
     },
     routes: [

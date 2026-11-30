@@ -1,9 +1,10 @@
+import { isModuleEnabled } from '../../common/modules';
 import { Body, Controller, Get, HttpCode, Ip, Param, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { OrderChannel } from '@prisma/client';
 import { AttemptLimiter } from '../../common/attempt-limiter';
 import { Actor, EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { SeenDto, SetPairingsDto } from './dto/suggestions.dto';
 import { SuggestionsService } from './suggestions.service';
 
@@ -17,6 +18,7 @@ export class SuggestionsController {
 
   /** "Va bien con" de un plato y lo que la gente pide junto a él. */
   @ApiBearerAuth()
+  @RequiresModule('suggestions')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Get('products/:id')
@@ -25,6 +27,7 @@ export class SuggestionsController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('suggestions')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Put('products/:id')
@@ -40,6 +43,7 @@ export class SuggestionsController {
   @Post('seen')
   @HttpCode(204)
   async seen(@Body() dto: SeenDto, @Ip() ip: string, @CurrentActor() actor?: Actor) {
+    if (!isModuleEnabled('suggestions')) return;
     const key = actor ? `${actor.kind}:${actor.id}` : `ip:${ip}`;
     this.seenLimiter.assertAllowed(key);
     this.seenLimiter.fail(key);

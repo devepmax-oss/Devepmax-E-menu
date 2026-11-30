@@ -1,7 +1,8 @@
 import { ExecutionContext, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Actor } from '../../common/auth/actor';
-import { ACTOR_KINDS_KEY, IS_PUBLIC_KEY, PERMISSIONS_KEY } from '../../common/auth/decorators';
+import { ACTOR_KINDS_KEY, IS_PUBLIC_KEY, MODULES_KEY, PERMISSIONS_KEY } from '../../common/auth/decorators';
+import { setInstalledModulesForTests } from '../../common/modules';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
@@ -16,7 +17,10 @@ const cashier: Actor = {
 };
 
 function setup(metadata: Record<string, unknown>, authorization?: string, actor: Actor = cashier) {
-  const reflector = { getAllAndOverride: (key: string) => metadata[key] } as unknown as Reflector;
+  const reflector = {
+    getAllAndOverride: (key: string) => metadata[key],
+    getAllAndMerge: (key: string) => metadata[key] ?? [],
+  } as unknown as Reflector;
   const resolveActor = jest.fn(async () => actor);
   const guard = new AuthGuard(reflector, { resolveActor } as unknown as AuthService);
   const request: Record<string, unknown> = { headers: authorization ? { authorization } : {} };
@@ -60,5 +64,24 @@ describe('AuthGuard', () => {
     const { guard, context, resolveActor } = setup({ [IS_PUBLIC_KEY]: true }, 'Bearer malo');
     resolveActor.mockRejectedValueOnce(new UnauthorizedException());
     await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  describe('módulos', () => {
+    afterEach(() => setInstalledModulesForTests(undefined));
+
+    it('deja pasar si el módulo está activo', async () => {
+      setInstalledModulesForTests('completo');
+      const { guard, context } = setup({ [MODULES_KEY]: ['inventory'], [PERMISSIONS_KEY]: ['orders.create'] }, 'Bearer abc');
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    });
+
+    it('responde module_disabled si el módulo está apagado, aun en rutas públicas', async () => {
+      setInstalledModulesForTests('basico');
+      const { guard, context, resolveActor } = setup({ [MODULES_KEY]: ['inventory'], [IS_PUBLIC_KEY]: true });
+      const error = await guard.canActivate(context).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({ code: 'module_disabled', module: 'inventory' });
+      expect(resolveActor).not.toHaveBeenCalled();
+    });
   });
 });

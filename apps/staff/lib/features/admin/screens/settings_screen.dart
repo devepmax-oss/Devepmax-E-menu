@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../menu/widgets/common.dart';
 import '../../orders/data/orders_api.dart';
@@ -196,6 +197,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
   @override
   Widget build(BuildContext context) {
     final logoUrl = _s['logoUrl'] as String?;
+    final mods = ref.watch(modulesProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Ajustes del restaurante'),
@@ -296,19 +298,22 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
                     _row([_field(_city, 'Ciudad'), _field(_state, 'Estado'), _field(_zip, 'Código postal')]),
                   ]),
                   _section('Canales de venta', null, [
-                    _switch('Pedidos en mesa (tablets y meseros)', _dineIn, (v) => _dineIn = v),
+                    if (mods.has('tables')) _switch('Pedidos en mesa (tablets y meseros)', _dineIn, (v) => _dineIn = v),
                     _switch('Pickup (recoger en el local)', _pickup, (v) => _pickup = v),
-                    _switch('Delivery', _delivery, (v) => _delivery = v),
-                    _switch('Pausar pedidos online', _paused, (v) => _paused = v,
-                        subtitle: 'Úsalo cuando la cocina esté saturada'),
-                    _switch('Pedidos programados en la web', _scheduled, (v) => _scheduled = v,
-                        subtitle: 'El cliente elige día y hora (hasta 7 días), también con el restaurante cerrado. '
-                            'Pasan solos a cocina a su hora'),
-                    _switch('Las órdenes de las tablets esperan aprobación del mesero', _approval, (v) => _approval = v),
-                    _switch('Web en mantenimiento', _maintenance, (v) => _maintenance = v),
+                    if (mods.has('delivery')) _switch('Delivery', _delivery, (v) => _delivery = v),
+                    if (mods.has('online')) ...[
+                      _switch('Pausar pedidos online', _paused, (v) => _paused = v,
+                          subtitle: 'Úsalo cuando la cocina esté saturada'),
+                      _switch('Pedidos programados en la web', _scheduled, (v) => _scheduled = v,
+                          subtitle: 'El cliente elige día y hora (hasta 7 días), también con el restaurante cerrado. '
+                              'Pasan solos a cocina a su hora'),
+                    ],
+                    if (mods.has('emenu'))
+                      _switch('Las órdenes de las tablets esperan aprobación del mesero', _approval, (v) => _approval = v),
+                    if (mods.has('online')) _switch('Web en mantenimiento', _maintenance, (v) => _maintenance = v),
                   ]),
-                  if (_delivery) const _DeliveryZoneCard(),
-                  const _LoyaltyCard(),
+                  if (_delivery && mods.has('delivery')) const _DeliveryZoneCard(),
+                  if (mods.has('loyalty')) const _LoyaltyCard(),
                   _section('Operación', null, [
                     _row([
                       _field(_prep, 'Tiempo de preparación (min)', digits: true),
@@ -341,6 +346,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
                   _section('Horario de atención', 'Si cierra después de medianoche, pon la hora del día siguiente (ej. 01:00).', [
                     for (var day = 0; day < 7; day++) _dayRow(day),
                   ]),
+                  const _PlanCard(),
                 ]),
               ),
             ),
@@ -853,6 +859,68 @@ class _LoyaltyCardState extends ConsumerState<_LoyaltyCard> {
               ),
             ),
           ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Plan y módulos de esta instalación (solo lectura: los cambia Devepmax).
+class _PlanCard extends ConsumerWidget {
+  const _PlanCard();
+
+  static const _areas = <String, String>{
+    'sala': 'Sala',
+    'cocina': 'Cocina',
+    'caja': 'Caja',
+    'online': 'En línea',
+    'clientes': 'Clientes',
+    'ventas': 'Ventas',
+    'operacion': 'Operación',
+    'personal': 'Personal',
+  };
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = BrandTokens.of(context);
+    final info = ref.watch(modulesInfoProvider);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: info.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Text('No se pudo cargar el plan: $e'),
+          data: (data) {
+            final modules = ((data['modules'] as List?) ?? const []).cast<Map<String, dynamic>>();
+            final active = modules.where((m) => m['enabled'] == true).length;
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Plan y módulos', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text('Plan ${data['planName'] ?? ''} · $active de ${modules.length} módulos activos. '
+                  'Para activar o quitar un módulo, contacta a Devepmax.',
+                  style: TextStyle(color: t.muted, fontSize: 13)),
+              const SizedBox(height: 16),
+              for (final area in _areas.entries)
+                if (modules.any((m) => m['area'] == area.key)) ...[
+                  Text(area.value, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  for (final m in modules.where((m) => m['area'] == area.key))
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(
+                        m['enabled'] == true ? Icons.check_circle_rounded : Icons.remove_circle_outline_rounded,
+                        color: m['enabled'] == true ? t.primary : t.muted,
+                      ),
+                      title: Text('${m['name']}', style: TextStyle(color: m['enabled'] == true ? t.text : t.muted)),
+                      subtitle: Text('${m['description']}', style: TextStyle(color: t.muted, fontSize: 12)),
+                      trailing: m['enabled'] == true ? null : Text('No incluido', style: TextStyle(color: t.muted, fontSize: 12)),
+                    ),
+                  const SizedBox(height: 8),
+                ],
+            ]);
+          },
         ),
       ),
     );

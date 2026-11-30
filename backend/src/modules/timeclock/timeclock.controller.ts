@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { DeviceActor, EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import {
   CopyWeekDto,
   DeleteEntryDto,
@@ -21,6 +21,7 @@ import { TimeclockService } from './timeclock.service';
 @ApiBearerAuth()
 @AllowActors('device')
 @RequirePermissions('timeclock.punch')
+@RequiresModule('timeclock')
 @Controller('timeclock/device')
 export class TimeclockDeviceController {
   constructor(private readonly timeclock: TimeclockService) {}
@@ -43,6 +44,7 @@ export class TimeclockDeviceController {
 @ApiBearerAuth()
 @AllowActors('employee')
 @RequirePermissions('employees.manage')
+@RequiresModule('timeclock')
 @Controller()
 export class TimeclockController {
   constructor(private readonly timeclock: TimeclockService) {}

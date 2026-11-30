@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import {
   BadRequestException,
   ConflictException,
@@ -54,6 +55,8 @@ export class DeliveryService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    // Sin el módulo de Delivery no hay asignaciones ni revisiones.
+    if (!isModuleEnabled('delivery')) return;
     this.unsubscribe = this.events.subscribe((e) => this.onEvent(e));
     this.sweepTimer = setInterval(() => void this.sweep(), SWEEP_MS);
     // Al arrancar: pedidos que quedaron sin repartidor (por ejemplo, tras reiniciar el servidor).

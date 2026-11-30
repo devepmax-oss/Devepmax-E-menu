@@ -81,6 +81,7 @@ class HomeScreen extends ConsumerWidget {
               if (reason != null)
                 Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 0), child: NoticeBar(reason, icon: Icons.schedule_rounded, tone: DmTone.warning)),
               // ¿Estás comiendo aquí? Pagar la cuenta de la mesa con el QR de la tablet o del mesero.
+              if (config.has('tablePay'))
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
                 child: Material(

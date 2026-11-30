@@ -1,3 +1,4 @@
+import { missingDeviceModule, MODULES } from '../../common/modules';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Device } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -39,6 +40,11 @@ export class DevicesService {
   }
 
   async create(actor: EmployeeActor, dto: { name: string; type: Device['type']; tableId?: string; stationId?: string }) {
+    const missing = missingDeviceModule(dto.type);
+    if (missing) {
+      const name = MODULES.find((m) => m.key === missing)?.name ?? missing;
+      throw new BadRequestException(`${name} no está activo en el plan de este restaurante`);
+    }
     await this.assertLinks(dto.tableId, dto.stationId);
     const device = await this.withUniquePairingCode((pairing) =>
       this.prisma.device.create({

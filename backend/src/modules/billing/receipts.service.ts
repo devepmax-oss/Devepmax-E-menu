@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -75,7 +76,8 @@ export class ReceiptsService {
     return {
       ...(await this.toReceipt(bill)),
       tips: s.tipPresets.map((percent) => ({ percent, amount: Math.round(base * percent) / 100 })),
-      payUrl: stripeReady && bill.session ? `${this.env.webUrl}/cuenta/${signTablePay(bill.session.id, this.env.jwtAccessSecret)}` : null,
+      // El QR para pagar desde el celular solo con el módulo de pago en mesa.
+      payUrl: stripeReady && bill.session && isModuleEnabled('tablePay') ? `${this.env.webUrl}/cuenta/${signTablePay(bill.session.id, this.env.jwtAccessSecret)}` : null,
     };
   }
 

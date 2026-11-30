@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { CreatePromotionDto, PublicPromotionsQueryDto, UpdatePromotionDto } from './dto/promotion.dto';
 import { PromotionsService } from './promotions.service';
 
@@ -18,6 +18,7 @@ export class PromotionsController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('promotions')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Get()
@@ -26,6 +27,7 @@ export class PromotionsController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('promotions')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Post()
@@ -34,6 +36,7 @@ export class PromotionsController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('promotions')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Patch(':id')
@@ -42,6 +45,7 @@ export class PromotionsController {
   }
 
   @ApiBearerAuth()
+  @RequiresModule('promotions')
   @AllowActors('employee')
   @RequirePermissions('menu.manage')
   @Delete(':id')

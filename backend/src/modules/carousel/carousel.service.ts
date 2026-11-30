@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -58,7 +59,7 @@ export class CarouselService {
     const visible = channel === 'online' ? { visibleOnline: true } : { visibleDineIn: true };
     const [banners, promos] = await Promise.all([
       this.prisma.banner.findMany({ where: { isActive: true } }),
-      this.prisma.promotion.findMany({
+      !isModuleEnabled('promotions') ? Promise.resolve([]) : this.prisma.promotion.findMany({
         where: { ...activePromotionWhere(channel, now), showInCarousel: true },
         select: { id: true, name: true, description: true, translations: true, bannerImageUrl: true, bannerOverlay: true, carouselOrder: true, priority: true, createdAt: true },
       }),

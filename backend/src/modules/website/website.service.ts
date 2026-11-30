@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -49,6 +50,21 @@ export class WebsiteService {
   /** Lo que ve la web pública (sin nada interno). */
   async publicContent() {
     const w = await this.get();
+    if (!isModuleEnabled('website')) {
+      // Sin el módulo la web solo enseña lo de pedir (las secciones vacías no aparecen).
+      return {
+        heroImageUrl: null,
+        heroTitle: null,
+        heroSubtitle: null,
+        aboutTitle: null,
+        aboutText: null,
+        aboutQuote: null,
+        aboutQuoteAuthor: null,
+        translations: null,
+        gallery: [] as typeof w.gallery,
+        socialLinks: w.socialLinks,
+      };
+    }
     return {
       heroImageUrl: w.heroImageUrl,
       heroTitle: w.heroTitle,

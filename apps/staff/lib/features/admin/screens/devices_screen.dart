@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../app/config.dart';
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../billing/data/billing_api.dart';
 import '../../billing/data/billing_models.dart';
@@ -17,6 +18,9 @@ import '../../tables/data/tables_api.dart';
 import '../../tables/data/tables_models.dart';
 import '../data/admin_api.dart';
 import '../data/admin_models.dart';
+
+/// Módulo del plan que necesita cada tipo de aparato.
+const _deviceModule = {'EMENU': 'emenu', 'KDS': 'kds', 'WAITER': 'waiter', 'CLOCK': 'timeclock'};
 
 const _typeIcons = <String, IconData>{
   'EMENU': Icons.tablet_rounded,
@@ -356,7 +360,16 @@ class _DeviceDialog extends ConsumerStatefulWidget {
 class _DeviceDialogState extends ConsumerState<_DeviceDialog> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.device?.name);
-  late String _type = widget.device?.type ?? 'KDS';
+  late String _type = widget.device?.type ?? _allowedTypes.first;
+
+  /// Tipos que se pueden crear con el plan actual (el aparato POS siempre).
+  List<String> get _allowedTypes {
+    final mods = ref.read(modulesProvider);
+    return [
+      for (final type in deviceTypeLabels.keys)
+        if (_deviceModule[type] == null || mods.has(_deviceModule[type]!)) type,
+    ];
+  }
   late String? _stationId = widget.device?.stationId;
   late String? _tableId = widget.device?.tableId;
   late bool _isActive = widget.device?.isActive ?? true;
@@ -427,7 +440,8 @@ class _DeviceDialogState extends ConsumerState<_DeviceDialog> {
               decoration: const InputDecoration(labelText: 'Tipo', border: OutlineInputBorder()),
               items: [
                 for (final entry in deviceTypeLabels.entries)
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+                  if (!isNew || _allowedTypes.contains(entry.key))
+                    DropdownMenuItem(value: entry.key, child: Text(entry.value)),
               ],
               onChanged: isNew ? (v) => setState(() => _type = v ?? _type) : null,
             ),

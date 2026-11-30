@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -124,6 +125,7 @@ export class PromotionsService {
 
   /** Promociones vigentes para mostrar en tablets y web (sin datos internos). */
   async listPublic(channel: 'dine_in' | 'online') {
+    if (!isModuleEnabled('promotions')) return [];
     const promotions = await this.prisma.promotion.findMany({
       where: this.activeWhere(channel, new Date()),
       include: PROMOTION_INCLUDE,
@@ -293,6 +295,8 @@ export class PromotionsService {
   }
 
   private async engineFor(channel: 'dine_in' | 'online'): Promise<EnginePromotion[]> {
+    // Sin el módulo no hay descuentos automáticos ni combos.
+    if (!isModuleEnabled('promotions')) return [];
     const promotions = await this.prisma.promotion.findMany({
       where: this.activeWhere(channel, new Date()),
       include: { targets: true, comboSlots: { orderBy: { sortOrder: 'asc' } } },

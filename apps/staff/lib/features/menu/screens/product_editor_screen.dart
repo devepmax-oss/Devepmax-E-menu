@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../data/menu_models.dart';
 import '../menu_controller.dart';
@@ -282,6 +283,7 @@ class _ProductEditorScreenState extends ConsumerState<ProductEditorScreen> {
                       const SizedBox(height: 4),
                       Text('Se muestran al cliente en el orden en que los seleccionas.', style: theme.textTheme.bodySmall),
                     ]),
+                    if (ref.watch(modulesProvider).has('suggestions'))
                     _section('Va bien con', [
                       if (_p != null)
                         PairingsSection(productId: _p!.id)

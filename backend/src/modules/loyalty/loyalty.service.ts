@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Prisma, RestaurantSettings } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -31,6 +32,8 @@ export class LoyaltyService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    // Sin el módulo de Lealtad no se calculan puntos ni cumpleaños.
+    if (!isModuleEnabled('loyalty')) return;
     this.unsubscribe = this.events.subscribe((e) => {
       const billId =
         e.name === 'bill.updated'

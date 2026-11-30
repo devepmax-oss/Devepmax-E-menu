@@ -15,6 +15,7 @@ import { hoursLabel, weekSchedule } from '@/lib/hours';
 import { pick } from '@/lib/i18n';
 import { promoBadge, promotionsByProduct } from '@/lib/promos';
 import type { CarouselSlide, FulfillmentType, MenuProduct, OnlineConfig, PublicMenu, PublicPromotion, WebsiteContent } from '@/lib/types';
+import { hasModule } from '@/lib/types';
 import { modeInfo, orderingState } from './menu-view';
 import { ProductSheet } from './product-sheet';
 
@@ -224,7 +225,7 @@ export function HomeView({
               </Link>
             ) : null}
             <LanguageSwitch offered={config.locales} />
-            <AccountButton />
+            {hasModule(config, 'customers') ? <AccountButton /> : null}
             {count > 0 ? (
               <Link key={bump} href="/pedido" className={`press flex h-11 items-center gap-2 rounded-full bg-brand px-4 text-sm font-extrabold text-on-brand no-underline ${bump ? 'bump' : ''}`}>
                 <ShoppingBag aria-hidden className="size-4" /> {count}
@@ -656,11 +657,13 @@ export function HomeView({
             {promoCards.length ? <a href="#promos" className="text-soft no-underline">{t('Promociones', 'Deals')}</a> : null}
             {recentOrder ? <Link href={`/pedido/${recentOrder.code}`} className="text-soft no-underline">{t('Seguir mi pedido', 'Track my order')}</Link> : null}
           </div>
-          <div className="flex flex-col gap-2.5">
-            <span className="font-extrabold">{t('Tu cuenta', 'Your account')}</span>
-            <Link href="/mi-cuenta" className="text-soft no-underline">{token ? t('Mi cuenta', 'My account') : t('Entrar', 'Sign in')}</Link>
-            {loyalty ? <a href="#club" className="text-soft no-underline">{t('Club de puntos', 'Rewards')}</a> : null}
-          </div>
+          {hasModule(config, 'customers') ? (
+            <div className="flex flex-col gap-2.5">
+              <span className="font-extrabold">{t('Tu cuenta', 'Your account')}</span>
+              <Link href="/mi-cuenta" className="text-soft no-underline">{token ? t('Mi cuenta', 'My account') : t('Entrar', 'Sign in')}</Link>
+              {loyalty ? <a href="#club" className="text-soft no-underline">{t('Club de puntos', 'Rewards')}</a> : null}
+            </div>
+          ) : null}
           <div className="flex flex-col gap-2.5">
             <span className="font-extrabold">{t('Síguenos', 'Follow us')}</span>
             {social.length ? social.map(([name, url]) => (

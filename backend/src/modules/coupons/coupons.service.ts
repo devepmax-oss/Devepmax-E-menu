@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Coupon, Prisma } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -110,6 +111,7 @@ export class CouponsService {
 
   /** Revisa el cupón y calcula el descuento. Lanza un error claro si no se puede usar. */
   async check(rawCode: string, ctx: CouponContext): Promise<CouponResult> {
+    if (!isModuleEnabled('coupons')) throw new BadRequestException('Los cupones no están disponibles');
     const code = normalizeCode(rawCode);
     const coupon = code ? await this.prisma.coupon.findUnique({ where: { code } }) : null;
     if (!coupon) throw new BadRequestException('Ese cupón no existe');

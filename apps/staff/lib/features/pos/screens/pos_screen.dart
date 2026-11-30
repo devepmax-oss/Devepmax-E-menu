@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../billing/data/billing_api.dart';
 import '../../billing/screens/pay_dialog.dart';
@@ -496,7 +497,11 @@ class _PosOrderPanelState extends ConsumerState<PosOrderPanel> {
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
           FitSegmented<PosMode>(SegmentedButton<PosMode>(
-            segments: [for (final m in PosMode.values) ButtonSegment(value: m, label: Text(m.label))],
+            segments: [
+              for (final m in PosMode.values)
+                // "Mesa" solo con el módulo de Mesas.
+                if (m != PosMode.table || ref.watch(modulesProvider).has('tables')) ButtonSegment(value: m, label: Text(m.label)),
+            ],
             selected: {order.mode},
             showSelectedIcon: false,
             onSelectionChanged: (s) => controller.setMode(s.first),

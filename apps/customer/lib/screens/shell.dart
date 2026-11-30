@@ -36,6 +36,8 @@ class AppShell extends ConsumerWidget {
     final quote = cart.lines.isEmpty ? null : ref.watch(cartQuoteProvider(mode)).value;
     final shownTotal = quote != null ? quote.subtotal - quote.discountTotal : cart.estimate;
     final showBar = cart.count > 0 && (tab == AppTab.home || tab == AppTab.menu);
+    // Sin el módulo de Clientes no hay pestaña Cuenta.
+    final visible = [for (final x in AppTab.values) if (x != AppTab.account || (config?.has('customers') ?? true)) x];
 
     return Scaffold(
       body: Stack(children: [
@@ -76,13 +78,14 @@ class AppShell extends ConsumerWidget {
           ),
       ]),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: tab.index,
-        onDestinationSelected: (i) => ref.read(tabProvider.notifier).go(AppTab.values[i]),
+        selectedIndex: visible.contains(tab) ? visible.indexOf(tab) : 0,
+        onDestinationSelected: (i) => ref.read(tabProvider.notifier).go(visible[i]),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: context.tr('Inicio', 'Home')),
           NavigationDestination(icon: const Icon(Icons.restaurant_menu_outlined), selectedIcon: const Icon(Icons.restaurant_menu_rounded), label: context.tr('Menú', 'Menu')),
           NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), selectedIcon: const Icon(Icons.receipt_long_rounded), label: context.tr('Pedidos', 'Orders')),
-          NavigationDestination(icon: const Icon(Icons.person_outline_rounded), selectedIcon: const Icon(Icons.person_rounded), label: context.tr('Cuenta', 'Account')),
+          if (visible.contains(AppTab.account))
+            NavigationDestination(icon: const Icon(Icons.person_outline_rounded), selectedIcon: const Icon(Icons.person_rounded), label: context.tr('Cuenta', 'Account')),
         ],
       ),
     );

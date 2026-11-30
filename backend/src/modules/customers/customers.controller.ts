@@ -2,7 +2,7 @@ import { Body, Controller, Delete, ForbiddenException, Get, Headers, HttpCode, I
 import type { Response } from 'express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, Public, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, Public, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { CUSTOMER_TOKEN_HEADER, CustomerAuthService } from './customer-auth.service';
 import { CustomersService } from './customers.service';
 import { LoyaltyService } from '../loyalty/loyalty.service';
@@ -24,6 +24,7 @@ import {
 
 /** Entrar a la cuenta de cliente con un código (web). */
 @ApiTags('cuenta de cliente')
+@RequiresModule('customers')
 @Controller('customer-auth')
 export class CustomerAuthController {
   constructor(
@@ -72,6 +73,7 @@ export class CustomerAuthController {
 
 /** La cuenta del cliente: datos, direcciones y pedidos. Se identifica con el encabezado x-customer-token. */
 @ApiTags('cuenta de cliente')
+@RequiresModule('customers')
 @Controller('me')
 export class MeController {
   constructor(
@@ -124,6 +126,7 @@ export class MeController {
 
   /** Puntos, premios vigentes y movimientos. */
   @Public()
+  @RequiresModule('loyalty')
   @Get('loyalty')
   async loyaltySummary(@Headers(CUSTOMER_TOKEN_HEADER) token?: string) {
     return this.loyalty.summary((await this.me(token)).id);
@@ -134,6 +137,7 @@ export class MeController {
 @ApiTags('clientes')
 @ApiBearerAuth()
 @AllowActors('employee')
+@RequiresModule('customers')
 @Controller()
 export class CustomersController {
   constructor(
@@ -175,6 +179,7 @@ export class CustomersController {
 
   /** Entrega ahora los regalos de cumpleaños del mes (también corre solo cada 6 horas). */
   @RequirePermissions('customers.manage')
+  @RequiresModule('loyalty')
   @Post('customers/loyalty/birthdays')
   @HttpCode(200)
   async birthdays() {
@@ -206,12 +211,14 @@ export class CustomersController {
   }
 
   @RequirePermissions('customers.manage')
+  @RequiresModule('loyalty')
   @Get('customers/:id/loyalty')
   loyaltyOf(@Param('id') id: string) {
     return this.loyalty.summary(id);
   }
 
   @RequirePermissions('customers.manage')
+  @RequiresModule('loyalty')
   @Post('customers/:id/loyalty/adjust')
   @HttpCode(200)
   adjust(@CurrentActor() actor: EmployeeActor, @Param('id') id: string, @Body() dto: AdjustPointsDto) {

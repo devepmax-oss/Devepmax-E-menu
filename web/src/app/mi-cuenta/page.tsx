@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Unavailable } from '@/components/unavailable';
+import { hasModule } from '@/lib/types';
 import type { LoginOptions } from '@/lib/account';
 import { api, request } from '@/lib/api';
 import { localizeMenu, pick } from '@/lib/i18n';
@@ -22,6 +23,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   ]);
   if (!config) return <Unavailable />;
   if (config.maintenanceMode) return <Unavailable name={config.name} logoUrl={config.logoUrl} maintenance />;
+  if (!hasModule(config, 'online') || !hasModule(config, 'customers')) return <Unavailable name={config.name} logoUrl={config.logoUrl} off />;
   const back = typeof query.volver === 'string' && query.volver.startsWith('/') && !query.volver.startsWith('//') ? query.volver : null;
   return (
     <AccountView

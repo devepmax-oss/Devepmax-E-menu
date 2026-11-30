@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { CountDto, InventorySettingsDto, ItemDto, MovementsQueryDto, ReceiptDto, RecipeDto, SupplierDto, WasteDto } from './dto/inventory.dto';
 import { InventoryService } from './inventory.service';
 
@@ -9,6 +9,7 @@ import { InventoryService } from './inventory.service';
 @ApiBearerAuth()
 @AllowActors('employee')
 @RequirePermissions('inventory.manage')
+@RequiresModule('inventory')
 @Controller('inventory')
 export class InventoryController {
   constructor(private readonly inventory: InventoryService) {}

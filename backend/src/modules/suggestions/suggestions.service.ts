@@ -1,3 +1,4 @@
+import { isModuleEnabled } from '../../common/modules';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { OrderChannel } from '@prisma/client';
 import { EmployeeActor } from '../../common/auth/actor';
@@ -56,6 +57,7 @@ export class SuggestionsService {
 
   /** Sugerencias de cada plato de un menú ya filtrado por canal. */
   async pairsFor(products: PairableProduct[]): Promise<Map<string, PairPick[]>> {
+    if (!isModuleEnabled('suggestions')) return new Map();
     const stats = await this.getStats();
     const rank = new Map(stats.popular.map((id, i) => [id, i]));
     const candidates = new Map<string, PairCandidate>(

@@ -5,6 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { resolve } from 'node:path';
+import { installedModules, PLANS } from './common/modules';
 import { loadEnv } from './config/env';
 import { LOCAL_UPLOADS_ROUTE } from './storage/local.driver';
 import { AppSocketIoAdapter } from './realtime/socket-io.adapter';
@@ -17,6 +18,10 @@ process.on('unhandledRejection', (reason) => {
 
 async function bootstrap(): Promise<void> {
   const env = loadEnv();
+  const modules = installedModules();
+  const modulesLog = new Logger('Módulos');
+  modules.warnings.forEach((w) => modulesLog.warn(w));
+  modulesLog.log(`${modules.plan ? PLANS[modules.plan].name : 'Personalizado'}: ${[...modules.enabled].join(', ') || 'solo el núcleo'}`);
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true });
 
   // Detrás del proxy del hosting, la IP real del cliente viene en X-Forwarded-For.

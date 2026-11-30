@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/modules.dart';
 import '../../../core/ui/feedback.dart';
 import '../../menu/data/menu_models.dart';
 import '../../menu/menu_controller.dart';
@@ -48,6 +49,10 @@ class PromotionsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final promotions = ref.watch(promotionsProvider);
     final menu = ref.watch(adminMenuProvider).value;
+    // La sección aparece si el plan trae Promociones, Carrusel o los dos.
+    final mods = ref.watch(modulesProvider);
+    final showPromos = mods.has('promotions');
+    final showCarousel = mods.has('carousel');
 
     Future<void> run(Future<void> Function(PromotionsApi api) action) async {
       try {
@@ -59,13 +64,13 @@ class PromotionsScreen extends ConsumerWidget {
     }
 
     return DefaultTabController(
-      length: 2,
+      length: (showPromos ? 1 : 0) + (showCarousel ? 1 : 0),
       child: Scaffold(
       appBar: AppBar(
-        title: const Text('Promociones'),
-        bottom: const TabBar(tabs: [Tab(text: 'Promociones'), Tab(text: 'Carrusel')]),
+        title: Text(showPromos ? 'Promociones' : 'Carrusel'),
+        bottom: showPromos && showCarousel ? const TabBar(tabs: [Tab(text: 'Promociones'), Tab(text: 'Carrusel')]) : null,
         actions: [
-          AppBarAction(
+          if (showPromos) AppBarAction(
             icon: Icons.add_rounded,
             label: 'Nueva promoción',
             onPressed: menu == null ? null : () => openPromotionEditor(context),
@@ -74,7 +79,7 @@ class PromotionsScreen extends ConsumerWidget {
         ],
       ),
       body: TabBarView(children: [
-        promotions.when(
+        if (showPromos) promotions.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => ErrorView(error: error, onRetry: () => ref.invalidate(promotionsProvider)),
         data: (list) {
@@ -156,7 +161,7 @@ class PromotionsScreen extends ConsumerWidget {
           );
         },
       ),
-        const CarouselTab(),
+        if (showCarousel) const CarouselTab(),
       ]),
     ),
     );

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { EmployeeActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import {
   AssignWaiterDto,
   AreaDto,
@@ -21,6 +21,7 @@ import { TablesService } from './tables.service';
 @ApiTags('tables')
 @ApiBearerAuth()
 @AllowActors('employee')
+@RequiresModule('tables')
 @Controller('tables')
 export class TablesController {
   constructor(

@@ -4,37 +4,51 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_controller.dart';
+import '../../core/modules.dart';
 import '../admin/data/admin_api.dart';
 import '../tables/service_call_alerts.dart';
 
 class _Destination {
-  const _Destination(this.path, this.label, this.icon, this.permission);
+  const _Destination(this.path, this.label, this.icon, this.permission, [this.modules = const []]);
   final String path;
   final String label;
   final IconData icon;
 
   /// Permiso necesario para ver la sección.
   final String permission;
+
+  /// Módulos del plan: la sección aparece si alguno está activo (vacío = núcleo, siempre).
+  final List<String> modules;
+}
+
+/// Si la ruta está en el plan (el router no deja abrir a mano una sección apagada).
+bool destinationAllowed(String location, Modules modules) {
+  for (final d in _allDestinations) {
+    if (location == d.path || location.startsWith('${d.path}/')) {
+      return d.modules.isEmpty || d.modules.any(modules.has);
+    }
+  }
+  return true;
 }
 
 const _allDestinations = [
   _Destination('/dashboard', 'Panel y reportes', Icons.space_dashboard_rounded, 'reports.view'),
   _Destination('/orders', 'Órdenes', Icons.receipt_long_rounded, 'orders.create'),
-  _Destination('/tables', 'Mesas', Icons.table_restaurant_rounded, 'tables.operate'),
+  _Destination('/tables', 'Mesas', Icons.table_restaurant_rounded, 'tables.operate', ['tables']),
   _Destination('/billing', 'Caja', Icons.point_of_sale_rounded, 'payments.take'),
-  _Destination('/waiter', 'Mis mesas', Icons.room_service_rounded, 'tables.operate'),
-  _Destination('/customers', 'Clientes', Icons.people_alt_rounded, 'customers.manage'),
+  _Destination('/waiter', 'Mis mesas', Icons.room_service_rounded, 'tables.operate', ['waiter']),
+  _Destination('/customers', 'Clientes', Icons.people_alt_rounded, 'customers.manage', ['customers']),
   _Destination('/menu', 'Menú', Icons.restaurant_menu_rounded, 'menu.manage'),
   _Destination('/modifiers', 'Modificadores', Icons.tune_rounded, 'menu.manage'),
   _Destination('/menu-setup', 'Cocina e impuestos', Icons.soup_kitchen_rounded, 'menu.manage'),
-  _Destination('/promotions', 'Promociones', Icons.local_offer_rounded, 'menu.manage'),
-  _Destination('/coupons', 'Cupones', Icons.confirmation_number_rounded, 'menu.manage'),
-  _Destination('/inventory', 'Inventario', Icons.inventory_2_rounded, 'inventory.manage'),
+  _Destination('/promotions', 'Promociones', Icons.local_offer_rounded, 'menu.manage', ['promotions', 'carousel']),
+  _Destination('/coupons', 'Cupones', Icons.confirmation_number_rounded, 'menu.manage', ['coupons']),
+  _Destination('/inventory', 'Inventario', Icons.inventory_2_rounded, 'inventory.manage', ['inventory']),
   _Destination('/employees', 'Empleados', Icons.badge_rounded, 'employees.manage'),
-  _Destination('/attendance', 'Horarios', Icons.punch_clock_rounded, 'employees.manage'),
-  _Destination('/payroll', 'Nómina', Icons.payments_rounded, 'payroll.manage'),
+  _Destination('/attendance', 'Horarios', Icons.punch_clock_rounded, 'employees.manage', ['timeclock']),
+  _Destination('/payroll', 'Nómina', Icons.payments_rounded, 'payroll.manage', ['payroll']),
   _Destination('/devices', 'Dispositivos', Icons.devices_rounded, 'devices.manage'),
-  _Destination('/website', 'Página web', Icons.language_rounded, 'settings.manage'),
+  _Destination('/website', 'Página web', Icons.language_rounded, 'settings.manage', ['website']),
   _Destination('/settings', 'Ajustes', Icons.settings_rounded, 'settings.manage'),
 ];
 
@@ -48,11 +62,17 @@ class AdminShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final employee = ref.watch(authControllerProvider).value?.employee;
+    final modules = ref.watch(modulesProvider);
     // "Mis mesas" es solo para meseros (atienden mesas pero no cobran): para ellos va primero.
     // Caja y administración ya tienen Mesas y Órdenes.
     final waiterMode = employee != null && employee.can('tables.operate') && !employee.can('payments.take');
     final destinations = _allDestinations
         .where((d) => (employee?.can(d.permission) ?? false) && (d.path != '/waiter' || waiterMode))
+        .where((d) => d.modules.isEmpty || d.modules.any(modules.has))
+        // Sin el Panel del dueño solo quedan los reportes de ventas.
+        .map((d) => d.path == '/dashboard' && !modules.has('analytics')
+            ? _Destination(d.path, 'Reportes', Icons.insights_rounded, d.permission)
+            : d)
         .toList();
     if (waiterMode) {
       final waiter = destinations.indexWhere((d) => d.path == '/waiter');

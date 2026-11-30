@@ -14,6 +14,7 @@ import { money, round2, toNumber } from '@/lib/format';
 import { prettyTime } from '@/lib/hours';
 import type { Lang } from '@/lib/i18n';
 import type { CreatedOrder, FulfillmentType, OnlineConfig, ScheduleSlots } from '@/lib/types';
+import { hasModule } from '@/lib/types';
 import { useQuote } from '@/lib/use-quote';
 import { CartLines, TotalsSummary } from '../cart-panel';
 import { ModeToggle, modeInfo, orderingState } from '../menu-view';
@@ -399,7 +400,7 @@ export function CheckoutView({ config }: { config: OnlineConfig }) {
           {step === 1 ? (
             <Section title={t('¿A nombre de quién?', 'Who is it for?')} id="datos">
               {!signedIn ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3">
+                !hasModule(config, 'customers') ? null : <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3">
                   <span className="text-sm text-soft">{t('¿Tienes cuenta? Entra para usar tus datos, tus direcciones y tus puntos.', 'Have an account? Sign in to use your details, addresses and points.')}</span>
                   <Link href="/mi-cuenta?volver=/pedido" className="press flex h-10 items-center rounded-full bg-ink px-4 text-sm font-bold text-bg no-underline">
                     {t('Entrar', 'Sign in')}
@@ -631,7 +632,7 @@ export function CheckoutView({ config }: { config: OnlineConfig }) {
                   )
                 ) : null}
 
-                {!locked ? (
+                {!locked && hasModule(config, 'coupons') ? (
                   couponOk ? (
                     <div className="flex items-center gap-2 rounded-2xl bg-success/10 px-4 py-3 text-sm font-semibold text-success">
                       <TicketPercent aria-hidden className="size-4" />

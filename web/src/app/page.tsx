@@ -1,4 +1,5 @@
 import { Unavailable } from '@/components/unavailable';
+import { hasModule } from '@/lib/types';
 import { api } from '@/lib/api';
 import { localizeMenu, localizePromotions, localizeSlides, localizeWebsite } from '@/lib/i18n';
 import { getLang } from '@/lib/lang-server';
@@ -17,6 +18,7 @@ export default async function HomePage() {
   ]);
   if (!config || !menu) return <Unavailable />;
   if (config.maintenanceMode) return <Unavailable name={config.name} logoUrl={config.logoUrl} maintenance />;
+  if (!hasModule(config, 'online')) return <Unavailable name={config.name} logoUrl={config.logoUrl} off />;
   return (
     <HomeView
       config={config}

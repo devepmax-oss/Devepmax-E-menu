@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { DeviceActor } from '../../common/auth/actor';
-import { AllowActors, CurrentActor, RequirePermissions } from '../../common/auth/decorators';
+import { AllowActors, CurrentActor, RequirePermissions, RequiresModule } from '../../common/auth/decorators';
 import { ServiceRequestDto } from './dto/tables.dto';
 import { EmenuService } from './emenu.service';
 
@@ -9,6 +9,7 @@ import { EmenuService } from './emenu.service';
 @ApiTags('emenu')
 @ApiBearerAuth()
 @AllowActors('device')
+@RequiresModule('emenu')
 @Controller('emenu')
 export class EmenuController {
   constructor(private readonly emenu: EmenuService) {}

@@ -8,7 +8,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { Actor, ActorKind } from '../../common/auth/actor';
-import { ACTOR_KINDS_KEY, IS_PUBLIC_KEY, PERMISSIONS_KEY } from '../../common/auth/decorators';
+import { ACTOR_KINDS_KEY, IS_PUBLIC_KEY, MODULES_KEY, PERMISSIONS_KEY } from '../../common/auth/decorators';
+import { assertModules, ModuleKey } from '../../common/modules';
 import { AuthService } from './auth.service';
 
 type RequestWithActor = Request & { actor?: Actor };
@@ -20,7 +21,7 @@ export function extractBearerToken(request: Request): string | undefined {
   return scheme?.toLowerCase() === 'bearer' && token ? token.trim() : undefined;
 }
 
-/** Guard global: autentica (empleado o dispositivo) y verifica permisos. Todo es privado salvo @Public(). */
+/** Guard global: revisa los módulos activos, autentica (empleado o dispositivo) y verifica permisos. Todo es privado salvo @Public(). */
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -32,6 +33,7 @@ export class AuthGuard implements CanActivate {
     if (context.getType() !== 'http') return true;
 
     const targets = [context.getHandler(), context.getClass()];
+    assertModules(this.reflector.getAllAndMerge<ModuleKey[]>(MODULES_KEY, targets) ?? []);
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets) ?? false;
     const request = context.switchToHttp().getRequest<RequestWithActor>();
     const token = extractBearerToken(request);
